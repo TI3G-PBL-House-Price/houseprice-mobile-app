@@ -118,7 +118,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (errorMsg != null && !errorMsg.contains('(Akun disimpan')) {
+    if (errorMsg != null) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -134,7 +134,7 @@ class _RegisterPageState extends State<RegisterPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          errorMsg ?? 'Pendaftaran berhasil! Akun $email siap digunakan untuk login.',
+          'Pendaftaran berhasil! Akun $email siap digunakan untuk login.',
         ),
         backgroundColor: AppColors.successGreen,
         duration: const Duration(seconds: 2),

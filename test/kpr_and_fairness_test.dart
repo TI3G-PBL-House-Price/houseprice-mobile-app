@@ -92,6 +92,49 @@ void main() {
       expect(res.deviasi, greaterThan(10.0));
       expect(res.labelStatus, contains('Mahal'));
     });
+
+    test('Batas tepat -10% dan +10% (termasuk presisi floating point) tetap Wajar', () {
+      // TC-LOG-02: tepat -10.0% -> Wajar
+      final bawah = KewajaranCalculator.evaluasi(
+        hargaPenawaran: 1800000000,
+        estimasiMin: 1800000000,
+        estimasiMax: 2200000000,
+      );
+      expect(bawah.status, StatusKewajaran.wajar);
+      expect(bawah.deviasi, closeTo(-10.0, 1e-9));
+
+      // TC-LOG-04: tepat +10.0% dengan angka rawan presisi IEEE 754 -> Wajar
+      const hargaModel = 1770000000.0;
+      final atas = KewajaranCalculator.evaluasi(
+        hargaPenawaran: hargaModel * 1.10,
+        estimasiMin: hargaModel * 0.90,
+        estimasiMax: hargaModel * 1.10,
+        hargaEstimasi: hargaModel,
+      );
+      expect(atas.status, StatusKewajaran.wajar);
+      expect(atas.hargaEstimasi, hargaModel);
+      expect(atas.deviasi, closeTo(10.0, 1e-9));
+    });
+
+    test('Menggunakan hargaEstimasi eksak jika tersedia dan menolak nilai <= 0', () {
+      final res = KewajaranCalculator.evaluasi(
+        hargaPenawaran: 2500000000,
+        estimasiMin: 2250000000,
+        estimasiMax: 2750000000,
+        hargaEstimasi: 2500000000,
+      );
+      expect(res.status, StatusKewajaran.wajar);
+      expect(res.deviasi, 0.0);
+
+      expect(
+        () => KewajaranCalculator.evaluasi(
+          hargaPenawaran: 1000000000,
+          estimasiMin: 0,
+          estimasiMax: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('Validasi Input (BVA/EP sesuai PRD) Tests', () {

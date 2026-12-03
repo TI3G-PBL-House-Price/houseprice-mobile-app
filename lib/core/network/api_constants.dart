@@ -1,35 +1,48 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 /// Konfigurasi URL dan Endpoint API Backend Flask (FR-MOB-02 / ML Model v2 NJOP Integration).
 class ApiConstants {
   ApiConstants._();
 
+  /// URL Production Backend API yang telah di-deploy.
+  static const String productionBaseUrl = 'https://api.houseprice.me';
+
+  /// Opsional: Override URL saat build/run via `--dart-define=API_BASE_URL=http://...`
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   /// URL default backend server.
-  /// - Android Emulator: http://10.0.2.2:5000 (merujuk ke localhost host machine)
-  /// - iOS Simulator / Desktop (Windows/macOS/Linux) / Web: http://127.0.0.1:5000
+  /// Menggunakan server produksi `https://api.houseprice.me` kecuali di-override via `--dart-define=API_BASE_URL`.
   static String get defaultBaseUrl {
-    if (kIsWeb) {
-      return 'http://127.0.0.1:5000';
+    if (_envBaseUrl.trim().isNotEmpty) {
+      return normalizeBaseUrl(_envBaseUrl);
     }
-    try {
-      if (Platform.isAndroid) {
-        return 'http://10.0.2.2:5000';
-      }
-    } catch (_) {}
-    return 'http://127.0.0.1:5000';
+    return productionBaseUrl;
   }
 
-  /// Base URL aktif (dapat diubah saat runtime untuk pengujian device fisik / LAN)
+  /// Base URL aktif
   static String baseUrl = defaultBaseUrl;
 
-  /// Timeout durasi permintaan HTTP (dalam detik)
-  static const Duration timeoutDuration = Duration(seconds: 15);
+  /// Menormalkan input URL agar bebas trailing slash atau suffix `/api/v1`.
+  static String normalizeBaseUrl(String rawUrl) {
+    var url = rawUrl.trim();
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    if (url.endsWith('/api/v1')) {
+      url = url.substring(0, url.length - '/api/v1'.length);
+    }
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    return url;
+  }
+
+  /// Timeout durasi permintaan HTTP (30 detik untuk antisipasi latensi jaringan / cold start)
+  static const Duration timeoutDuration = Duration(seconds: 30);
 
   // ── Auth Endpoints ─────────────────────────────────────────────────────────
   static String get loginUrl => '$baseUrl/api/v1/auth/login';
   static String get registerUrl => '$baseUrl/api/v1/auth/register';
   static String get profileUrl => '$baseUrl/api/v1/auth/me';
+  static String get updateProfileUrl => '$baseUrl/api/v1/auth/profile';
   static String get logoutUrl => '$baseUrl/api/v1/auth/logout';
 
   // ── Market & Master Location Endpoints ─────────────────────────────────────

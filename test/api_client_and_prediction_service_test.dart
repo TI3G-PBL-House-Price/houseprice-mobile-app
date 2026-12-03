@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:houseprice_mobile_app/core/failures.dart';
 import 'package:houseprice_mobile_app/core/network/api_client.dart';
 import 'package:houseprice_mobile_app/core/network/api_constants.dart';
 import 'package:houseprice_mobile_app/core/session/auth_session.dart';
@@ -10,16 +11,75 @@ import 'package:houseprice_mobile_app/features/home/data/market_service.dart';
 import 'package:houseprice_mobile_app/features/prediction/data/prediction_result_data.dart';
 import 'package:houseprice_mobile_app/features/prediction/data/prediction_service.dart';
 
+// Unit & integration test untuk memverifikasi kontrak JSON dengan REST API Flask.
+// Catatan: `flutter test` memblokir koneksi jaringan asli secara default agar pengujian
+// berjalan terisolasi (offline/CI), sehingga `MockClient` digunakan khusus di sini untuk
+// mensimulasikan respon HTTP dari backend. Pada aplikasi nyata (`lib/`), seluruh panggilan
+// tetap dikirim langsung ke server backend Flask melalui `ApiClient` & `ApiConstants.baseUrl`.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Backend Flask & ML v2 Integration Tests', () {
-    test('ApiConstants configuration URLs are properly formed', () {
-      expect(ApiConstants.loginUrl, contains('/api/v1/auth/login'));
-      expect(ApiConstants.registerUrl, contains('/api/v1/auth/register'));
-      expect(ApiConstants.predictUrl, contains('/api/v1/predict'));
-      expect(ApiConstants.locationsUrl, contains('/api/v1/locations'));
-      expect(ApiConstants.marketStatsUrl, contains('/api/v1/market-statistics'));
+    test('ApiConstants configuration URLs and normalization work properly', () {
+      expect(ApiConstants.defaultBaseUrl, 'https://api.houseprice.me');
+      expect(ApiConstants.loginUrl, 'https://api.houseprice.me/api/v1/auth/login');
+      expect(ApiConstants.registerUrl, 'https://api.houseprice.me/api/v1/auth/register');
+      expect(ApiConstants.predictUrl, 'https://api.houseprice.me/api/v1/predict');
+      expect(ApiConstants.locationsUrl, 'https://api.houseprice.me/api/v1/locations');
+      expect(ApiConstants.marketStatsUrl, 'https://api.houseprice.me/api/v1/market-statistics');
+      expect(ApiConstants.healthCheckUrl, 'https://api.houseprice.me/health');
+
+      expect(
+        ApiConstants.normalizeBaseUrl('https://api.houseprice.id/api/v1/'),
+        'https://api.houseprice.id',
+      );
+      expect(
+        ApiConstants.normalizeBaseUrl('https://api.houseprice.id/'),
+        'https://api.houseprice.id',
+      );
+    });
+
+    test('ApiClient throws AuthFailure on 401 and checkHealth parses status', () async {
+      ApiClient.client = MockClient((request) async {
+        if (request.url.path.endsWith('/health')) {
+          return http.Response(
+            jsonEncode({
+              'status': 'ok',
+              'services': {'database': 'healthy', 'api': 'healthy'},
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({'status': 'error', 'message': 'Token kedaluwarsa'}),
+          401,
+        );
+      });
+
+      final health = await ApiClient.checkHealth();
+      expect(health['status'], 'ok');
+
+      await expectLater(
+        ApiClient.post(ApiConstants.predictUrl, body: {}, requireAuth: true),
+        throwsA(isA<AuthFailure>()),
+      );
+    });
+
+    test('AuthSession.registerWithBackend surfaces 409 conflict without faking success', () async {
+      ApiClient.client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'status': 'error', 'message': 'Email sudah terdaftar'}),
+          409,
+        );
+      });
+
+      final err = await AuthSession.registerWithBackend(
+        name: 'Budi Santoso',
+        email: 'budi@gmail.com',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+      );
+      expect(err, 'Email sudah terdaftar');
     });
 
     test('PredictionResultData maps Flask API response correctly', () {

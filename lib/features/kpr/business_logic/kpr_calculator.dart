@@ -157,17 +157,31 @@ class KewajaranCalculator {
     required double hargaPenawaran,
     required double estimasiMin,
     required double estimasiMax,
+    double? hargaEstimasi,
   }) {
-    final double estimasiTengah = (estimasiMin + estimasiMax) / 2;
+    final double estimasiTengah = (hargaEstimasi != null && hargaEstimasi > 0)
+        ? hargaEstimasi
+        : (estimasiMin + estimasiMax) / 2;
+
+    if (estimasiTengah <= 0) {
+      throw ArgumentError('Estimasi harga pasar harus lebih dari 0');
+    }
+    if (hargaPenawaran <= 0) {
+      throw ArgumentError('Harga penawaran harus lebih dari 0');
+    }
+
     final double deviasi =
         ((hargaPenawaran - estimasiTengah) / estimasiTengah) * 100;
     final double batasWajarBawah = estimasiTengah * 0.90;
     final double batasWajarAtas = estimasiTengah * 1.10;
 
+    // Toleransi epsilon floating-point agar batas tepat -10.0% dan +10.0%
+    // tetap terklasifikasi sebagai Wajar sesuai spesifikasi QA (TC-LOG-02/04).
+    const double eps = 1e-9;
     final StatusKewajaran status;
-    if (deviasi < -10.0) {
+    if (deviasi < -10.0 - eps) {
       status = StatusKewajaran.murah;
-    } else if (deviasi > 10.0) {
+    } else if (deviasi > 10.0 + eps) {
       status = StatusKewajaran.mahal;
     } else {
       status = StatusKewajaran.wajar;

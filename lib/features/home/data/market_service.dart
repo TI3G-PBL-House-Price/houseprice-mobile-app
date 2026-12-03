@@ -8,9 +8,17 @@ class MarketService {
   /// Cache master wilayah in-memory
   static List<String>? cachedCities;
   static Map<String, List<String>>? cachedDistrictMap;
+  static Map<String, Map<String, double>>? cachedNjopMap;
 
-  /// Mengambil data master wilayah dari backend (GET /api/v1/locations).
-  /// Mengembalikan Map yang berisi list kota dan mapping kecamatan per kota.
+  /// Mengosongkan cache (dipanggil saat URL server backend diubah).
+  static void clearCache() {
+    cachedCities = null;
+    cachedDistrictMap = null;
+    cachedNjopMap = null;
+  }
+
+  /// Mengambil data master wilayah dari backend (`GET /api/v1/locations`).
+  /// Mengembalikan Map yang berisi list kota, mapping kecamatan per kota, dan njop_per_m2.
   static Future<Map<String, dynamic>> fetchLocations() async {
     try {
       final response = await ApiClient.get(
@@ -22,16 +30,31 @@ class MarketService {
         final data = response['data'] as List<dynamic>? ?? [];
         final List<String> cities = [];
         final Map<String, List<String>> districtMap = {};
+        final Map<String, Map<String, double>> njopMap = {};
 
         for (final item in data) {
           if (item is Map) {
-            final city = item['city']?.toString() ?? '';
+            final city = item['city']?.toString().trim() ?? '';
             final districtsRaw = item['districts'] as List<dynamic>? ?? [];
-            final districts = districtsRaw.map((e) => e.toString()).toList();
+            final districts = districtsRaw
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+
+            final njopRaw = item['njop_per_m2'];
+            final Map<String, double> cityNjop = {};
+            if (njopRaw is Map) {
+              njopRaw.forEach((k, v) {
+                if (v is num) {
+                  cityNjop[k.toString()] = v.toDouble();
+                }
+              });
+            }
 
             if (city.isNotEmpty) {
               cities.add(city);
               districtMap[city] = districts;
+              njopMap[city] = cityNjop;
             }
           }
         }
@@ -39,9 +62,11 @@ class MarketService {
         if (cities.isNotEmpty) {
           cachedCities = cities;
           cachedDistrictMap = districtMap;
+          cachedNjopMap = njopMap;
           return {
             'cities': cities,
             'districtMap': districtMap,
+            'njopMap': njopMap,
           };
         }
       }
@@ -52,10 +77,11 @@ class MarketService {
     return {
       'cities': cachedCities ?? defaultCities,
       'districtMap': cachedDistrictMap ?? defaultDistrictMap,
+      'njopMap': cachedNjopMap ?? <String, Map<String, double>>{},
     };
   }
 
-  /// Mengambil statistik agregasi harga properti per kota & kecamatan (GET /api/v1/market-statistics).
+  /// Mengambil statistik agregasi harga properti per kota & kecamatan (`GET /api/v1/market-statistics`).
   static Future<List<Map<String, dynamic>>> fetchMarketStatistics({
     String? city,
     String? district,
@@ -63,8 +89,12 @@ class MarketService {
     try {
       var url = ApiConstants.marketStatsUrl;
       final params = <String>[];
-      if (city != null && city.isNotEmpty) params.add('city=${Uri.encodeComponent(city)}');
-      if (district != null && district.isNotEmpty) params.add('district=${Uri.encodeComponent(district)}');
+      if (city != null && city.isNotEmpty) {
+        params.add('city=${Uri.encodeComponent(city)}');
+      }
+      if (district != null && district.isNotEmpty) {
+        params.add('district=${Uri.encodeComponent(district)}');
+      }
       if (params.isNotEmpty) {
         url = '$url?${params.join('&')}';
       }

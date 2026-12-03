@@ -15,9 +15,14 @@ import '../../data/prediction_result_data.dart';
 
 /// Layar Hasil Estimasi & Cek Kewajaran (FR-MOB-03 & FR-MOB-04).
 class ResultPage extends StatefulWidget {
-  const ResultPage({super.key, this.data = PredictionResultData.sample});
+  const ResultPage({
+    super.key,
+    this.data = PredictionResultData.sample,
+    this.autoSaved = false,
+  });
 
   final PredictionResultData data;
+  final bool autoSaved;
 
   @override
   State<ResultPage> createState() => _ResultPageState();
@@ -26,15 +31,28 @@ class ResultPage extends StatefulWidget {
 class _ResultPageState extends State<ResultPage> {
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
-  bool _saved = false;
+  late bool _saved;
 
   // ── State Cek Kewajaran ───────────────────────────────────────────────────
   final _penawaranCtrl = TextEditingController();
   KewajaranResult? _kewajaranResult;
   bool _isEvaluating = false;
 
-  String _short(int v) =>
-      'Rp ${(v / 1000000000).toStringAsFixed(2).replaceAll('.', ',')} M';
+  @override
+  void initState() {
+    super.initState();
+    _saved = widget.autoSaved;
+  }
+
+  String _short(int v) {
+    if (v >= 1000000000) {
+      return 'Rp ${(v / 1000000000).toStringAsFixed(2).replaceAll('.', ',')} M';
+    }
+    if (v >= 1000000) {
+      return 'Rp ${(v / 1000000).toStringAsFixed(1).replaceAll('.', ',')} Jt';
+    }
+    return _full(v);
+  }
 
   String _full(int v) => 'Rp ${_currencyFormat.format(v)}';
 
@@ -48,7 +66,7 @@ class _ResultPageState extends State<ResultPage> {
   }
 
   void _evaluasiKewajaran() {
-    final rawText = _penawaranCtrl.text.replaceAll('.', '');
+    final rawText = _penawaranCtrl.text.replaceAll(RegExp(r'[^\d]'), '');
     final penawaran = double.tryParse(rawText) ?? 0;
     if (penawaran <= 0) {
       ScaffoldMessenger.of(context)
@@ -70,6 +88,7 @@ class _ResultPageState extends State<ResultPage> {
         hargaPenawaran: penawaran,
         estimasiMin: d.lowerBound.toDouble(),
         estimasiMax: d.upperBound.toDouble(),
+        hargaEstimasi: d.predictedPrice,
       );
       setState(() {
         _kewajaranResult = result;
@@ -263,6 +282,16 @@ class _ResultPageState extends State<ResultPage> {
                   '(${_full(d.lowerBound)} - ${_full(d.upperBound)})',
                   style: AppTypography.captionSmall,
                 ),
+                if (d.predictedPrice != null && d.predictedPrice! > 0) ...[
+                  const SizedBox(height: AppSizes.xs),
+                  Text(
+                    'Estimasi Nilai Tengah: ${_full(d.midPrice)}',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (d.algorithm != null || d.modelVersion != null) ...[
                   const SizedBox(height: AppSizes.sm),
                   Container(
@@ -516,10 +545,10 @@ class _ResultPageState extends State<ResultPage> {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             _nilaiBox('Harga Penawaran',
-                CurrencyFormatter.formatCompact(kr.hargaPenawaran), statusColor),
+                _short(kr.hargaPenawaran.round()), statusColor),
             Container(width: 1, height: 50, color: AppColors.inputSurface),
             _nilaiBox('Estimasi Pasar',
-                CurrencyFormatter.formatCompact(kr.hargaEstimasi), AppColors.textSecondary),
+                _short(kr.hargaEstimasi.round()), AppColors.textSecondary),
           ],
         ),
         const SizedBox(height: AppSizes.sm),
@@ -540,7 +569,7 @@ class _ResultPageState extends State<ResultPage> {
                   style: AppTypography.captionSmall
                       .copyWith(color: AppColors.textSecondary)),
               Text(
-                '${kr.deviasi >= 0 ? '+' : ''}${kr.deviasi.toStringAsFixed(1)}% dari estimasi pasar',
+                '${kr.deviasi.abs() < 0.05 ? '0.0' : '${kr.deviasi >= 0 ? '+' : ''}${kr.deviasi.toStringAsFixed(1)}'}% dari estimasi pasar',
                 style: AppTypography.caption
                     .copyWith(fontWeight: FontWeight.bold, color: statusColor),
               ),
