@@ -6,6 +6,7 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
 import '../../../../routes.dart';
+import '../../../prediction/data/prediction_service.dart';
 import '../../data/history_record.dart';
 import '../../data/history_storage.dart';
 
@@ -94,6 +95,57 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
     HistoryStorage.load().then((_) {
       if (mounted) setState(() {});
     });
+    _syncCloudHistory();
+  }
+
+  Future<void> _syncCloudHistory() async {
+    if (AuthSession.isTestMode ||
+        !AuthSession.isLoggedIn ||
+        AuthSession.token == null ||
+        AuthSession.token!.startsWith('mock_')) {
+      return;
+    }
+
+    try {
+      final remoteItems = await PredictionService.fetchPredictionHistory(limit: 20);
+      if (!mounted || remoteItems.isEmpty) return;
+
+      bool changed = false;
+      for (final item in remoteItems.reversed) {
+        final city = item['city']?.toString() ?? '';
+        final district = item['district']?.toString() ?? '';
+        final price = (item['predicted_price'] as num?)?.round() ?? 0;
+        final createdAtRaw = item['created_at']?.toString();
+        final date = createdAtRaw != null
+            ? (DateTime.tryParse(createdAtRaw)?.toLocal() ?? DateTime.now())
+            : DateTime.now();
+
+        if (city.isEmpty || price <= 0) continue;
+
+        final location = '$city - $district';
+        final exists = HistoryStorage.records.any((r) =>
+            r.isPrediction &&
+            r.location == location &&
+            r.result == price &&
+            r.date.difference(date).inSeconds.abs() < 60);
+
+        if (!exists) {
+          HistoryStorage.add(
+            HistoryRecord(
+              type: 'prediksi',
+              location: location,
+              result: price,
+              date: date,
+            ),
+          );
+          changed = true;
+        }
+      }
+
+      if (changed && mounted) {
+        setState(() {});
+      }
+    } catch (_) {}
   }
 
   @override
