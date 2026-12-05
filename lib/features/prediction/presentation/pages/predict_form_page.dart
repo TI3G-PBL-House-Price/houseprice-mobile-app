@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -16,7 +15,6 @@ import '../../../home/data/market_service.dart';
 import '../../data/prediction_result_data.dart';
 import '../../data/prediction_service.dart';
 import 'result_page.dart';
-import 'package:intl/intl.dart';
 
 /// Layar Form Prediksi ML (FR-MOB-02).
 /// Form input parameter properti yang terhubung langsung ke inferensi Flask API ML v2.
@@ -41,12 +39,8 @@ class _PredictFormPageState extends State<PredictFormPage> {
   late final TextEditingController _carportController;
   late final TextEditingController _landAreaController;
   late final TextEditingController _buildingAreaController;
-  late final TextEditingController _offerPriceController;
 
   bool _isLoading = false;
-  String? _fairnessStatus;
-  String? _fairnessDescription;
-  Color? _fairnessColor;
 
   @override
   void initState() {
@@ -56,7 +50,6 @@ class _PredictFormPageState extends State<PredictFormPage> {
     _carportController = TextEditingController(text: '1');
     _landAreaController = TextEditingController(text: '140');
     _buildingAreaController = TextEditingController(text: '120');
-    _offerPriceController = TextEditingController();
 
     _loadMasterLocations();
   }
@@ -68,7 +61,6 @@ class _PredictFormPageState extends State<PredictFormPage> {
     _carportController.dispose();
     _landAreaController.dispose();
     _buildingAreaController.dispose();
-    _offerPriceController.dispose();
     super.dispose();
   }
 
@@ -99,6 +91,7 @@ class _PredictFormPageState extends State<PredictFormPage> {
   }
 
   void _showValidationError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -109,65 +102,8 @@ class _PredictFormPageState extends State<PredictFormPage> {
     );
   }
 
-  /// Membandingkan harga penawaran penjual dengan rentang estimasi model.
-  void _applyFairnessEvaluation(PredictionResultData data) {
-    final offerPrice = int.tryParse(
-      _offerPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-    );
-
-    if (offerPrice == null || offerPrice <= 0) {
-      _showValidationError('Masukkan harga penawaran penjual terlebih dahulu');
-      return;
-    }
-
-    final formatter = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
-
-    String status;
-    String description;
-    Color color;
-
-    if (offerPrice < data.lowerBound) {
-      status = 'Di bawah rentang estimasi';
-      description =
-          'Harga penawaran berada di bawah estimasi pasar (${formatter.format(data.lowerBound)} – ${formatter.format(data.upperBound)}).';
-      color = Colors.blue;
-    } else if (offerPrice > data.upperBound) {
-      status = 'Di atas rentang estimasi';
-      description =
-          'Harga penawaran berada di atas estimasi pasar (${formatter.format(data.lowerBound)} – ${formatter.format(data.upperBound)}).';
-      color = AppColors.alertRed;
-    } else {
-      status = 'Dalam rentang estimasi';
-      description =
-          'Harga penawaran berada dalam rentang estimasi pasar (${formatter.format(data.lowerBound)} – ${formatter.format(data.upperBound)}).';
-      color = Colors.green;
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _fairnessStatus = status;
-      _fairnessDescription = description;
-      _fairnessColor = color;
-    });
-  }
-
-  /// Eksekusi estimasi ML. Jika dipanggil dari evaluasi, hasil ditampilkan
-  /// langsung pada halaman ini tanpa membuka halaman hasil prediksi.
-  Future<void> _handlePredict({bool evaluateOffer = false}) async {
-    if (evaluateOffer) {
-      final offerPrice = int.tryParse(
-        _offerPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-      );
-      if (offerPrice == null || offerPrice <= 0) {
-        _showValidationError('Masukkan harga penawaran penjual terlebih dahulu');
-        return;
-      }
-    }
-
+  /// Eksekusi estimasi ML lalu membuka halaman hasil prediksi.
+  Future<void> _handlePredict() async {
     if (_selectedKota == null || _selectedKecamatan == null) {
       _showValidationError('Pilih Kota Administrasi dan Kecamatan terlebih dahulu');
       return;
@@ -212,24 +148,18 @@ class _PredictFormPageState extends State<PredictFormPage> {
         bathrooms: bath,
         garage: carport,
       );
-      if (evaluateOffer) {
-        if (mounted) setState(() => _isLoading = false);
-        _applyFairnessEvaluation(data);
-        return;
-      }
 
       HistoryBottomSheet.addRecord(
         type: 'prediksi',
         location: '${data.city} - ${data.district}',
         result: data.midPrice,
       );
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ResultPage(data: data, autoSaved: true)),
-        );
-      }
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ResultPage(data: data, autoSaved: true)),
+      );
       return;
     }
 
@@ -245,11 +175,8 @@ class _PredictFormPageState extends State<PredictFormPage> {
         carport: carport,
       );
 
-      if (evaluateOffer) {
-        setState(() => _isLoading = false);
-        _applyFairnessEvaluation(resultData);
-        return;
-      }
+      // Halaman bisa saja sudah ditutup saat request berjalan
+      if (!mounted) return;
 
       // Simpan ke riwayat kalkulasi lokal
       HistoryBottomSheet.addRecord(
@@ -258,7 +185,6 @@ class _PredictFormPageState extends State<PredictFormPage> {
         result: resultData.midPrice,
       );
 
-      if (!mounted) return;
       setState(() => _isLoading = false);
 
       Navigator.push(
@@ -289,6 +215,7 @@ class _PredictFormPageState extends State<PredictFormPage> {
       _showConnectionErrorDialog(
         errorMessage: e.toString(),
         onUseOffline: () {
+          if (!mounted) return;
           final fallbackData = PredictionService.offlineFallback(
             city: _selectedKota!,
             district: _selectedKecamatan!,
@@ -298,10 +225,6 @@ class _PredictFormPageState extends State<PredictFormPage> {
             bath: bath,
             carport: carport,
           );
-          if (evaluateOffer) {
-            _applyFairnessEvaluation(fallbackData);
-            return;
-          }
 
           HistoryBottomSheet.addRecord(
             type: 'prediksi',
@@ -513,155 +436,17 @@ class _PredictFormPageState extends State<PredictFormPage> {
 
             const SizedBox(height: AppSizes.lg),
 
-            // Seksi 4: Cek Kewajaran Harga
-            SectionCard(
-              icon: Icons.price_check_rounded,
-              title: 'Cek Kewajaran Harga',
-              badge: 'Perbandingan ML',
-              children: [
-                Text(
-                  'Masukkan harga yang ditawarkan penjual. Sistem akan membandingkannya dengan rentang estimasi harga pasar berdasarkan spesifikasi properti di atas.',
-                  style: AppTypography.bodySmall,
-                ),
-                const SizedBox(height: AppSizes.md),
-                _buildOfferPriceField(),
-                const SizedBox(height: AppSizes.md),
-                GradientButton(
-                  text: _isLoading
-                      ? 'Mengevaluasi Harga...'
-                      : 'Evaluasi Kewajaran',
-                  icon: _isLoading ? null : Icons.analytics_rounded,
-                  onPressed: _isLoading
-                      ? null
-                      : () => _handlePredict(evaluateOffer: true),
-                ),
-                if (_fairnessStatus != null) ...[
-                  const SizedBox(height: AppSizes.md),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppSizes.md),
-                    decoration: BoxDecoration(
-                      color: (_fairnessColor ?? AppColors.primaryBlue)
-                          .withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                      border: Border.all(
-                        color: (_fairnessColor ?? AppColors.primaryBlue)
-                            .withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              color: _fairnessColor,
-                            ),
-                            const SizedBox(width: AppSizes.sm),
-                            Expanded(
-                              child: Text(
-                                _fairnessStatus!,
-                                style: AppTypography.bodyRegular.copyWith(
-                                  color: _fairnessColor,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.xs),
-                        Text(
-                          _fairnessDescription ?? '',
-                          style: AppTypography.bodySmall,
-                        ),
-                        const SizedBox(height: AppSizes.xs),
-                        Text(
-                          'Hasil ini merupakan perbandingan terhadap rentang estimasi model, bukan penilaian mutlak atas harga transaksi.',
-                          style: AppTypography.captionSmall.copyWith(
-                            color: AppColors.textHint,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-
-            const SizedBox(height: AppSizes.sm),
-
-            // Tombol CTA prediksi biasa
+            // Tombol CTA prediksi
             GradientButton(
               text: _isLoading ? 'Menghitung Estimasi...' : 'Prediksi Harga',
               icon: _isLoading ? null : Icons.auto_awesome_rounded,
-              onPressed: _isLoading ? null : () => _handlePredict(),
+              onPressed: _isLoading ? null : _handlePredict,
             ),
 
             const SizedBox(height: AppSizes.xxl),
           ],
         ),
       ),
-    );
-  }
-
-  /// Input harga penawaran penjual dalam Rupiah.
-  Widget _buildOfferPriceField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Harga Penawaran Penjual',
-          style: AppTypography.caption.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: AppSizes.xs),
-        TextField(
-          controller: _offerPriceController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onChanged: (_) {
-            if (_fairnessStatus != null) {
-              setState(() {
-                _fairnessStatus = null;
-                _fairnessDescription = null;
-                _fairnessColor = null;
-              });
-            }
-          },
-          decoration: InputDecoration(
-            prefixText: 'Rp ',
-            prefixStyle: AppTypography.inputContent.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-            hintText: 'Contoh: 2500000000',
-            helperText: 'Masukkan angka tanpa titik atau koma',
-            filled: true,
-            fillColor: AppColors.inputSurface,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.md,
-              vertical: AppSizes.md,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              borderSide: const BorderSide(
-                color: AppColors.primaryBlue,
-                width: 1.4,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
