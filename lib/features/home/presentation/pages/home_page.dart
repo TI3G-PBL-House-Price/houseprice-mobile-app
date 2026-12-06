@@ -44,8 +44,30 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
+    AuthSession.loginState.addListener(_handleAuthStateChanged);
+
     _loadLiveStatistics();
     _loadUnreadNotificationCount();
+  }
+
+  /// Memperbarui UI ketika status autentikasi berubah.
+  void _handleAuthStateChanged() {
+    if (!mounted) return;
+
+    if (AuthSession.isLoggedIn) {
+      setState(() {});
+      _loadUnreadNotificationCount();
+    } else {
+      setState(() {
+        _unreadNotificationCount = 0;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    AuthSession.loginState.removeListener(_handleAuthStateChanged);
+    super.dispose();
   }
 
   /// Mengambil jumlah notifikasi yang belum dibaca dari backend.
@@ -61,6 +83,12 @@ class _HomePageState extends State<HomePage> {
       final count = await NotificationService.getUnreadCount();
 
       if (!mounted) return;
+
+      // Jangan menampilkan badge jika sesi sudah berakhir.
+      if (!AuthSession.isLoggedIn) {
+        setState(() => _unreadNotificationCount = 0);
+        return;
+      }
 
       setState(() {
         _unreadNotificationCount = count;
@@ -230,133 +258,143 @@ class _HomePageState extends State<HomePage> {
             },
           ),
 
-          // ── Tombol Notifikasi ───────────────────────────────────────
-          if (AuthSession.isLoggedIn)
-            Stack(
-              children: [
-                IconButton(
+          // ── Tombol Autentikasi dan Notifikasi ───────────────────────
+          ValueListenableBuilder<bool>(
+            valueListenable: AuthSession.loginState,
+            builder: (context, isLoggedIn, child) {
+              if (!isLoggedIn) {
+                return TextButton.icon(
                   icon: const Icon(
-                    Icons.notifications_outlined,
-                    color: AppColors.textSecondary,
+                    Icons.login_rounded,
+                    size: 18,
+                    color: AppColors.primaryBlue,
                   ),
-                  tooltip: 'Notifikasi',
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const NotificationPage(),
-                      ),
-                    );
-
-                    if (!mounted) return;
-
-                    await _loadUnreadNotificationCount();
+                  label: Text(
+                    'Masuk',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.primaryBlue,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pushNamed(context, AppRoutes.login);
                   },
-                ),
-                if (_unreadNotificationCount > 0)
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      child: Text(
-                        _unreadNotificationCount > 99
-                            ? '99+'
-                            : '$_unreadNotificationCount',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                );
+              }
+
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Tombol Notifikasi
+                  Stack(
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.notifications_outlined,
+                          color: AppColors.textSecondary,
                         ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-
-          // ── Tombol Login ───────────────────────────────────────────
-          if (!AuthSession.isLoggedIn)
-            TextButton.icon(
-              icon: const Icon(
-                Icons.login_rounded,
-                size: 18,
-                color: AppColors.primaryBlue,
-              ),
-              label: Text(
-                'Masuk',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.primaryBlue,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: () {
-                Navigator.pushNamed(context, AppRoutes.login);
-              },
-            ),
-
-          // ── Tombol Logout ──────────────────────────────────────────
-          if (AuthSession.isLoggedIn)
-            IconButton(
-              icon: const Icon(Icons.logout_rounded, color: AppColors.alertRed),
-              tooltip: 'Keluar',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Keluar dari Akun?'),
-                    content: Text(
-                      'Sesi akun ${AuthSession.currentUserEmail ?? ''} '
-                      'akan diakhiri.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Batal'),
-                      ),
-                      TextButton(
+                        tooltip: 'Notifikasi',
                         onPressed: () async {
-                          await AuthSession.logout();
-
-                          if (!ctx.mounted) return;
-
-                          Navigator.pop(ctx);
-
-                          if (!context.mounted) return;
-
-                          ScaffoldMessenger.of(context).removeCurrentSnackBar();
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Anda telah keluar dari akun.'),
-                              backgroundColor: AppColors.primaryNavy,
-                              duration: Duration(seconds: 2),
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationPage(),
                             ),
                           );
 
-                          Navigator.pushReplacementNamed(
-                            context,
-                            AppRoutes.main,
-                          );
+                          if (!mounted) return;
+
+                          await _loadUnreadNotificationCount();
                         },
-                        child: const Text(
-                          'Keluar',
-                          style: TextStyle(color: AppColors.alertRed),
-                        ),
                       ),
+                      if (_unreadNotificationCount > 0)
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            child: Text(
+                              _unreadNotificationCount > 99
+                                  ? '99+'
+                                  : '$_unreadNotificationCount',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                );
-              },
-            ),
+
+                  // Tombol Logout
+                  IconButton(
+                    icon: const Icon(
+                      Icons.logout_rounded,
+                      color: AppColors.alertRed,
+                    ),
+                    tooltip: 'Keluar',
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Keluar dari Akun?'),
+                          content: Text(
+                            'Sesi akun ${AuthSession.currentUserEmail ?? ''} '
+                            'akan diakhiri.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Batal'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await AuthSession.logout();
+
+                                if (!ctx.mounted) return;
+
+                                Navigator.pop(ctx);
+
+                                if (!context.mounted) return;
+
+                                ScaffoldMessenger.of(context)
+                                    .removeCurrentSnackBar();
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Anda telah keluar dari akun.',
+                                    ),
+                                    backgroundColor: AppColors.primaryNavy,
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                'Keluar',
+                                style: TextStyle(color: AppColors.alertRed),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
 

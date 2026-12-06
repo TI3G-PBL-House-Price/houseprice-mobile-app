@@ -1,13 +1,16 @@
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../failures.dart';
 import '../network/api_client.dart';
 import '../network/api_constants.dart';
 
-/// Pengelola sesi autentikasi pengguna (JWT Token & Sinkronisasi Backend Flask).
-/// Mendukung persistensi sesi dengan SharedPreferences serta mode mock
-/// khusus unit/widget testing tanpa server backend aktif.
+/// Pengelola sesi autentikasi pengguna.
+/// JWT disimpan menggunakan FlutterSecureStorage.
+/// Data profil non-rahasia disimpan menggunakan SharedPreferences.
 class AuthSession {
   AuthSession._();
 
@@ -17,27 +20,34 @@ class AuthSession {
   static const String _prefUserIdKey = 'auth_user_id';
   static const String _prefPhoneKey = 'auth_user_phone';
 
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
+  /// Status login reaktif untuk kebutuhan UI.
+  static final ValueNotifier<bool> loginState = ValueNotifier<bool>(false);
+
+  /// Kompatibilitas dengan kode lama.
+  static bool get isLoggedIn => loginState.value;
+
+  static set isLoggedIn(bool value) {
+    loginState.value = value;
+  }
+
   /// Token JWT Bearer dari Flask backend.
   static String? token;
 
-  /// ID Pengguna di basis data PostgreSQL backend.
+  /// Informasi pengguna yang sedang login.
   static String? currentUserId;
-
-  /// Status autentikasi pengguna saat ini.
-  static bool isLoggedIn = false;
-
-  /// Informasi profil pengguna yang sedang login saat ini.
   static String? currentUserEmail;
   static String? currentUserName;
   static String? currentUserPhone;
 
-  /// Penyimpanan akun untuk pengujian unit/widget test lokal.
+  /// Akun mock untuk unit/widget testing.
   static final Map<String, Map<String, String>> registeredAccounts = {};
 
-  /// Alias mockAccounts untuk kompatibilitas.
-  static Map<String, Map<String, String>> get mockAccounts => registeredAccounts;
+  static Map<String, Map<String, String>> get mockAccounts =>
+      registeredAccounts;
 
-  /// Mendeteksi apakah aplikasi sedang berjalan di lingkungan pengujian (flutter test).
+  /// Mendeteksi lingkungan flutter test.
   static bool get isTestMode {
     try {
       return Platform.environment.containsKey('FLUTTER_TEST');
@@ -46,11 +56,35 @@ class AuthSession {
     }
   }
 
-  /// Inisialisasi awal membaca sesi tersimpan di SharedPreferences (saat startup).
+  /// Membaca sesi tersimpan saat startup.
+  /// Token lama dari SharedPreferences dimigrasikan ke secure storage.
   static Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedToken = prefs.getString(_prefTokenKey);
+
+      String? savedToken = await _secureStorage.read(key: _prefTokenKey);
+
+      // Migrasi token lama.
+      if (savedToken == null || savedToken.isEmpty) {
+        final legacyToken = prefs.getString(_prefTokenKey);
+
+        if (legacyToken != null &&
+            legacyToken.isNotEmpty &&
+            !legacyToken.startsWith('mock_')) {
+          try {
+            await _secureStorage.write(key: _prefTokenKey, value: legacyToken);
+
+            savedToken = legacyToken;
+
+            // Hapus token lama hanya setelah berhasil disimpan.
+            await prefs.remove(_prefTokenKey);
+          } catch (_) {
+            // Tetap gunakan token lama dalam memori jika migrasi gagal.
+            savedToken = legacyToken;
+          }
+        }
+      }
+
       final savedEmail = prefs.getString(_prefEmailKey);
       final savedName = prefs.getString(_prefNameKey);
       final savedUserId = prefs.getString(_prefUserIdKey);
@@ -65,11 +99,26 @@ class AuthSession {
         currentUserId = savedUserId;
         currentUserPhone = savedPhone;
         isLoggedIn = true;
+      } else {
+        token = null;
+        currentUserEmail = null;
+        currentUserName = null;
+        currentUserId = null;
+        currentUserPhone = null;
+        isLoggedIn = false;
       }
-    } catch (_) {}
+    } catch (_) {
+      // Jangan menganggap pengguna login jika sesi gagal dibaca.
+      token = null;
+      currentUserEmail = null;
+      currentUserName = null;
+      currentUserId = null;
+      currentUserPhone = null;
+      isLoggedIn = false;
+    }
   }
 
-  /// Menyimpan sesi JWT ke SharedPreferences perangkat.
+  /// Menyimpan JWT dan informasi profil pengguna.
   static Future<void> _persistSession({
     required String jwtToken,
     required String email,
@@ -77,50 +126,59 @@ class AuthSession {
     String? userId,
     String? phoneNumber,
   }) async {
+    // Simpan JWT terlebih dahulu ke secure storage.
+    await _secureStorage.write(key: _prefTokenKey, value: jwtToken);
+
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(_prefEmailKey, email);
+    await prefs.setString(_prefNameKey, name);
+
+    if (userId != null) {
+      await prefs.setString(_prefUserIdKey, userId);
+    } else {
+      await prefs.remove(_prefUserIdKey);
+    }
+
+    if (phoneNumber != null) {
+      await prefs.setString(_prefPhoneKey, phoneNumber);
+    } else {
+      await prefs.remove(_prefPhoneKey);
+    }
+
     token = jwtToken;
     currentUserEmail = email;
     currentUserName = name;
     currentUserId = userId;
     currentUserPhone = phoneNumber;
-    isLoggedIn = true;
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefTokenKey, jwtToken);
-      await prefs.setString(_prefEmailKey, email);
-      await prefs.setString(_prefNameKey, name);
-      if (userId != null) {
-        await prefs.setString(_prefUserIdKey, userId);
-      }
-      if (phoneNumber != null) {
-        await prefs.setString(_prefPhoneKey, phoneNumber);
-      }
-    } catch (_) {}
+    isLoggedIn = true;
   }
 
-  /// Login asinkron terintegrasi dengan REST API Flask Backend (`POST /api/v1/auth/login`).
-  /// Otomatis menyimpan Bearer JWT Token dan data profil pengguna.
+  /// Login menggunakan REST API Flask.
   static Future<String?> loginWithBackend(String email, String password) async {
     final cleanEmail = email.toLowerCase().trim();
+
     try {
       final response = await ApiClient.post(
         ApiConstants.loginUrl,
-        body: {
-          'email': cleanEmail,
-          'password': password,
-        },
+        body: {'email': cleanEmail, 'password': password},
         requireAuth: false,
       );
 
       if (response is Map && response['status'] == 'success') {
         final data = response['data'] as Map<String, dynamic>? ?? {};
         final jwtToken = data['access_token'] as String? ?? '';
+
         if (jwtToken.isEmpty) {
           return 'Token akses tidak ditemukan pada respon server.';
         }
+
         final userObj = data['user'] as Map<String, dynamic>? ?? {};
 
-        final name = userObj['full_name'] as String? ?? cleanEmail.split('@').first;
+        final name =
+            userObj['full_name'] as String? ?? cleanEmail.split('@').first;
+
         final userId = userObj['id']?.toString();
         final phoneNumber = userObj['phone_number']?.toString();
 
@@ -132,12 +190,12 @@ class AuthSession {
           phoneNumber: phoneNumber,
         );
 
-        return null; // Berhasil tanpa error
-      } else {
-        return response is Map
-            ? (response['message']?.toString() ?? 'Gagal masuk akun')
-            : 'Respon server tidak valid';
+        return null;
       }
+
+      return response is Map
+          ? (response['message']?.toString() ?? 'Gagal masuk akun')
+          : 'Respon server tidak valid';
     } on AuthFailure catch (e) {
       return e.message;
     } on ValidationFailure catch (e) {
@@ -151,7 +209,7 @@ class AuthSession {
     }
   }
 
-  /// Registrasi akun asinkron terintegrasi dengan REST API Flask Backend (`POST /api/v1/auth/register`).
+  /// Registrasi akun menggunakan REST API Flask.
   static Future<String?> registerWithBackend({
     required String name,
     required String email,
@@ -160,6 +218,7 @@ class AuthSession {
     String? phoneNumber,
   }) async {
     final cleanEmail = email.toLowerCase().trim();
+
     try {
       final response = await ApiClient.post(
         ApiConstants.registerUrl,
@@ -177,11 +236,11 @@ class AuthSession {
       if (response is Map &&
           (response['status'] == 'success' || response['data'] != null)) {
         return null;
-      } else {
-        return response is Map
-            ? (response['message']?.toString() ?? 'Pendaftaran akun gagal')
-            : 'Respon server tidak valid';
       }
+
+      return response is Map
+          ? (response['message']?.toString() ?? 'Pendaftaran akun gagal')
+          : 'Respon server tidak valid';
     } on ValidationFailure catch (e) {
       return e.message;
     } on AuthFailure catch (e) {
@@ -195,77 +254,97 @@ class AuthSession {
     }
   }
 
-  /// Memvalidasi sesi token aktif ke backend (`GET /api/v1/auth/me`).
-  /// Mengembalikan true jika sesi valid, atau false (dan menghapus sesi) jika 401/expired.
+  /// Memvalidasi token ke backend.
   static Future<bool> verifySession() async {
     if (!isLoggedIn || token == null || token!.isEmpty) {
       return false;
     }
+
     if (isTestMode || token!.startsWith('mock_')) {
       return true;
     }
+
     try {
-      final response = await ApiClient.get(ApiConstants.profileUrl, requireAuth: true);
+      final response = await ApiClient.get(
+        ApiConstants.profileUrl,
+        requireAuth: true,
+      );
+
       if (response is Map && response['status'] == 'success') {
         final data = response['data'] as Map<String, dynamic>? ?? {};
+
         currentUserName = data['full_name']?.toString() ?? currentUserName;
         currentUserEmail = data['email']?.toString() ?? currentUserEmail;
         currentUserPhone = data['phone_number']?.toString() ?? currentUserPhone;
         currentUserId = data['id']?.toString() ?? currentUserId;
+
         return true;
       }
+
       return false;
     } on AuthFailure {
       await clearLocalSession();
       return false;
     } catch (_) {
-      // Jangan logout jika hanya gangguan jaringan sementara
+      // Gangguan jaringan sementara tidak langsung mengakhiri sesi.
       return true;
     }
   }
 
-  /// Memverifikasi kredensial akun terdaftar untuk login (Sinkron / Mock untuk widget test).
-  /// Mengembalikan pesan kesalahan jika gagal, atau null jika berhasil.
+  /// Login mock untuk unit/widget testing.
   static String? login(String email, String password) {
     final cleanEmail = email.toLowerCase().trim();
     final account = registeredAccounts[cleanEmail];
+
     if (account == null) {
       return 'Email belum terdaftar. Silakan daftar akun baru terlebih dahulu.';
     }
+
     if (account['password'] != password) {
       return 'Kata sandi yang Anda masukkan salah.';
     }
-    isLoggedIn = true;
+
     currentUserEmail = cleanEmail;
     currentUserName = account['name'];
     token = 'mock_jwt_token_${DateTime.now().millisecondsSinceEpoch}';
+
+    isLoggedIn = true;
+
     return null;
   }
 
-  /// Mendaftarkan akun baru ke dalam sesi memori lokal (untuk widget test).
+  /// Mendaftarkan akun mock untuk testing.
   static void register({
     required String name,
     required String email,
     required String password,
   }) {
     final cleanEmail = email.toLowerCase().trim();
+
     registeredAccounts[cleanEmail] = {
       'name': name.trim(),
       'password': password,
     };
   }
 
-  /// Menghapus token & status sesi lokal tanpa memanggil API logout.
+  /// Menghapus sesi lokal dan seluruh data profil tersimpan.
   static Future<void> clearLocalSession() async {
+    // Perbarui UI terlebih dahulu.
     isLoggedIn = false;
+
+    token = null;
     currentUserEmail = null;
     currentUserName = null;
     currentUserPhone = null;
     currentUserId = null;
-    token = null;
+
+    try {
+      await _secureStorage.delete(key: _prefTokenKey);
+    } catch (_) {}
 
     try {
       final prefs = await SharedPreferences.getInstance();
+
       await prefs.remove(_prefTokenKey);
       await prefs.remove(_prefEmailKey);
       await prefs.remove(_prefNameKey);
@@ -274,7 +353,7 @@ class AuthSession {
     } catch (_) {}
   }
 
-  /// Mengeluarkan sesi pengguna (logout) dan menghapus token JWT.
+  /// Logout dari backend dan menghapus sesi lokal.
   static Future<void> logout() async {
     if (token != null && !token!.startsWith('mock_')) {
       try {
@@ -285,7 +364,7 @@ class AuthSession {
     await clearLocalSession();
   }
 
-  /// Memeriksa apakah fitur/rute memerlukan login.
+  /// Memeriksa apakah rute memerlukan autentikasi.
   static bool requiresAuth(String routeName) {
     const protectedRoutes = [
       '/predict-form',
@@ -293,6 +372,7 @@ class AuthSession {
       '/kpr-form',
       '/kpr-result',
     ];
+
     return protectedRoutes.contains(routeName);
   }
 }

@@ -26,10 +26,34 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     KprFormPage(),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    AuthSession.loginState.addListener(_handleAuthStateChanged);
+  }
+
+  /// Mengembalikan navigasi ke Beranda ketika pengguna logout.
+  void _handleAuthStateChanged() {
+    if (!AuthSession.isLoggedIn && _currentIndex != 0 && mounted) {
+      setState(() {
+        _currentIndex = 0;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    AuthSession.loginState.removeListener(_handleAuthStateChanged);
+    super.dispose();
+  }
+
   void _onTabTapped(int index) {
-    // Memeriksa autentikasi untuk tab Prediksi (1) dan KPR (2)
+    // Memeriksa autentikasi untuk tab Prediksi (1) dan KPR (2).
     if ((index == 1 || index == 2) && !AuthSession.isLoggedIn) {
-      final featureName = index == 1 ? 'Prediksi Harga Rumah' : 'Kalkulator KPR';
+      final featureName = index == 1
+          ? 'Prediksi Harga Rumah'
+          : 'Kalkulator KPR';
+
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -40,11 +64,13 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           duration: const Duration(seconds: 2),
         ),
       );
+
       Navigator.pushNamed(context, AppRoutes.login).then((_) {
         if (mounted && AuthSession.isLoggedIn) {
           setState(() => _currentIndex = index);
         }
       });
+
       return;
     }
 
@@ -54,10 +80,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.white,
