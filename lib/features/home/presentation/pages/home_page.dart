@@ -420,8 +420,13 @@ class _HomePageState extends State<HomePage> {
 
   /// Tile daftar kota dengan harga rata-rata dan persentase deviasi/perubahan.
   Widget _buildCityTile(Map<String, dynamic> stat) {
-    final change = (stat['change'] as num).toDouble();
+    final avg = stat['avg'] as int;
+    final change = _avgPrice > 0
+        ? ((avg - _avgPrice) / _avgPrice) * 100.0
+        : (stat['change'] as num).toDouble();
     final isPositive = change >= 0;
+    final changeText =
+        '${isPositive ? '+' : '-'}${change.abs().toStringAsFixed(1).replaceAll('.', ',')}%';
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSizes.sm),
@@ -458,7 +463,7 @@ class _HomePageState extends State<HomePage> {
                 Text(stat['city'] as String, style: AppTypography.inputContent),
                 const SizedBox(height: 2),
                 Text(
-                  _formatBillions(stat['avg'] as int),
+                  _formatBillions(avg),
                   style: AppTypography.bodySmall,
                 ),
               ],
@@ -472,23 +477,24 @@ class _HomePageState extends State<HomePage> {
               vertical: AppSizes.xs,
             ),
             decoration: BoxDecoration(
-              color: isPositive ? AppColors.successGreenBg : AppColors.alertRedBg,
+              color: AppColors.infoBlueBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  isPositive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                  size: 14,
-                  color: isPositive ? AppColors.successGreen : AppColors.alertRed,
-                ),
-                const SizedBox(width: 2),
                 Text(
-                  '${change.abs().toStringAsFixed(1)}%',
-                  style: AppTypography.captionSmall.copyWith(
-                    color: isPositive ? AppColors.successGreen : AppColors.alertRed,
+                  changeText,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.primaryBlue,
                     fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'vs rata-rata DKI',
+                  style: AppTypography.captionSmall.copyWith(
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
