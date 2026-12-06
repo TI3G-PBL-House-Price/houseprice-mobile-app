@@ -15,6 +15,7 @@ import '../../../history/presentation/widgets/history_bottom_sheet.dart';
 import '../../../home/data/market_service.dart';
 import '../../data/prediction_result_data.dart';
 import '../../data/prediction_service.dart';
+
 import 'result_page.dart';
 import 'package:intl/intl.dart';
 
