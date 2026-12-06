@@ -11,6 +11,7 @@ import 'features/onboarding/presentation/pages/onboarding_page.dart';
 import 'features/onboarding/presentation/pages/splash_page.dart';
 import 'features/prediction/presentation/pages/predict_form_page.dart';
 import 'features/prediction/presentation/pages/result_page.dart';
+import 'features/notification/presentation/pages/notification_page.dart';
 
 /// Konfigurasi rute & navigasi aplikasi HousePrice.
 /// Tampilan awal aplikasi tetap mempertahankan MainNavigation dengan BottomNavigationBar.
@@ -24,14 +25,17 @@ class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String home = '/home';
+  static const String notification = '/notification';
   static const String predictForm = '/predict-form';
   static const String predictResult = '/predict-result';
   static const String kprForm = '/kpr-form';
   static const String kprResult = '/kpr-result';
+  
 
   /// Rute publik yang dapat dibuka langsung tanpa guard
   static Map<String, WidgetBuilder> get publicRoutes => {
     main: (_) => const MainNavigationPage(),
+    notification: (_) => const NotificationPage(),
     splash: (_) => const SplashPage(),
     onboarding: (_) => const OnboardingPage(),
     landing: (_) => const MainNavigationPage(),

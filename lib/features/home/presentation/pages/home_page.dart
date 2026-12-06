@@ -8,6 +8,8 @@ import '../../../../core/session/auth_session.dart';
 import '../../../../routes.dart';
 import '../../../history/presentation/widgets/history_bottom_sheet.dart';
 import '../../data/market_service.dart';
+import '../../../notification/data/notification_service.dart';
+import '../../../notification/presentation/pages/notification_page.dart';
 
 /// Layar Beranda Pasar Properti (FR-MOB-01).
 /// Menampilkan ringkasan rata-rata harga, tren per kota, dan statistik pasar.
@@ -20,11 +22,14 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // ── Fallback Data ──────────────────────────────────────────────────────────
+  // ── Fallback Data ──────────────────────────────────────────────────────
+
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
-  int _avgPrice = 2850000000; // Rp 2,85 M
-  int _avgPricePerM2 = 18500000; // Rp 18,5 Jt / m²
+  int _unreadNotificationCount = 0;
+  int _avgPrice = 2850000000;
+  int _avgPricePerM2 = 18500000;
+
   bool _isLiveData = false;
 
   List<Map<String, dynamic>> _cityStats = const [
@@ -38,33 +43,72 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+
     _loadLiveStatistics();
+    _loadUnreadNotificationCount();
   }
 
+  /// Mengambil jumlah notifikasi yang belum dibaca dari backend.
+  Future<void> _loadUnreadNotificationCount() async {
+    if (!AuthSession.isLoggedIn) {
+      if (mounted) {
+        setState(() => _unreadNotificationCount = 0);
+      }
+      return;
+    }
+
+    try {
+      final count = await NotificationService.getUnreadCount();
+
+      if (!mounted) return;
+
+      setState(() {
+        _unreadNotificationCount = count;
+      });
+    } catch (_) {
+      // Pertahankan jumlah sebelumnya jika request gagal.
+    }
+  }
+
+  /// Mengambil statistik pasar properti dari backend.
   Future<void> _loadLiveStatistics() async {
     if (AuthSession.isTestMode) return;
+
     try {
       final records = await MarketService.fetchMarketStatistics();
+
       if (!mounted || records.isEmpty) return;
 
-      // Filter data level kota (di mana district bernilai null atau kosong)
+      // Filter data level kota.
       final cityLevelRecords = records
-          .where((r) => r['district'] == null || r['district'].toString().trim().isEmpty)
+          .where(
+            (r) =>
+                r['district'] == null ||
+                r['district'].toString().trim().isEmpty,
+          )
           .toList();
-      final sourceRecords = cityLevelRecords.isNotEmpty ? cityLevelRecords : records;
+
+      final sourceRecords = cityLevelRecords.isNotEmpty
+          ? cityLevelRecords
+          : records;
 
       final List<Map<String, dynamic>> parsed = [];
+
       double weightedPriceSum = 0;
       double weightedPerSqmSum = 0;
       int totalPropertiesSum = 0;
+
       double simplePriceSum = 0;
       double simplePerSqmSum = 0;
       int simpleCount = 0;
 
       for (final item in sourceRecords) {
         final cityName = item['city']?.toString().trim() ?? '';
+
         final avg = (item['avg_price'] as num?)?.toDouble() ?? 0.0;
+
         final avgSqm = (item['avg_price_per_sqm'] as num?)?.toDouble() ?? 0.0;
+
         final totalProps = (item['total_properties'] as num?)?.toInt() ?? 0;
 
         if (cityName.isNotEmpty && avg > 0) {
@@ -91,48 +135,61 @@ class _HomePageState extends State<HomePage> {
 
       final overallAvgPrice = totalPropertiesSum > 0
           ? (weightedPriceSum / totalPropertiesSum).round()
-          : (simpleCount > 0 ? (simplePriceSum / simpleCount).round() : _avgPrice);
+          : (simpleCount > 0
+                ? (simplePriceSum / simpleCount).round()
+                : _avgPrice);
 
       final overallAvgSqm = totalPropertiesSum > 0
           ? (weightedPerSqmSum / totalPropertiesSum).round()
           : (simpleCount > 0 && simplePerSqmSum > 0
-              ? (simplePerSqmSum / simpleCount).round()
-              : _avgPricePerM2);
+                ? (simplePerSqmSum / simpleCount).round()
+                : _avgPricePerM2);
 
-      // Hitung deviasi persentase tiap kota terhadap rata-rata keseluruhan pasar
+      // Hitung deviasi persentase tiap kota terhadap rata-rata keseluruhan.
       final List<Map<String, dynamic>> updated = parsed.map((item) {
         final avg = item['avg'] as int;
+
         final diffPct = overallAvgPrice > 0
             ? ((avg - overallAvgPrice) / overallAvgPrice) * 100.0
             : 0.0;
-        return {
-          ...item,
-          'change': diffPct,
-        };
+
+        return {...item, 'change': diffPct};
       }).toList();
+
+      if (!mounted) return;
 
       setState(() {
         _cityStats = updated;
         _avgPrice = overallAvgPrice;
+
         if (overallAvgSqm > 0) {
           _avgPricePerM2 = overallAvgSqm;
         }
+
         _isLiveData = true;
       });
-    } catch (_) {}
+    } catch (_) {
+      // Gunakan fallback data jika request statistik gagal.
+    }
   }
 
+  /// Format harga ke dalam satuan miliar atau juta.
   String _formatBillions(int value) {
     final billions = value / 1000000000;
+
     if (billions >= 1) {
       return 'Rp ${billions.toStringAsFixed(2).replaceAll('.', ',')} M';
     }
+
     final millions = value / 1000000;
+
     return 'Rp ${_currencyFormat.format(millions.round())} Jt';
   }
 
+  /// Format harga per meter persegi.
   String _formatPerSqm(int value) {
     final millions = value / 1000000;
+
     return 'Rp ${millions.toStringAsFixed(1).replaceAll('.', ',')} Jt / m²';
   }
 
@@ -149,7 +206,11 @@ class _HomePageState extends State<HomePage> {
                 gradient: AppColors.primaryGradient,
                 borderRadius: BorderRadius.circular(AppSizes.radiusSm),
               ),
-              child: const Icon(Icons.house_rounded, size: 20, color: AppColors.white),
+              child: const Icon(
+                Icons.house_rounded,
+                size: 20,
+                color: AppColors.white,
+              ),
             ),
             const SizedBox(width: AppSizes.sm),
             Text('HousePrice', style: AppTypography.sectionHeader),
@@ -157,16 +218,79 @@ class _HomePageState extends State<HomePage> {
         ),
         centerTitle: false,
         actions: [
+          // ── Tombol Riwayat ──────────────────────────────────────────
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.history_rounded,
+              color: AppColors.textSecondary,
+            ),
             tooltip: 'Riwayat',
             onPressed: () {
               HistoryBottomSheet.show(context);
             },
           ),
+
+          // ── Tombol Notifikasi ───────────────────────────────────────
+          if (AuthSession.isLoggedIn)
+            Stack(
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.textSecondary,
+                  ),
+                  tooltip: 'Notifikasi',
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationPage(),
+                      ),
+                    );
+
+                    if (!mounted) return;
+
+                    await _loadUnreadNotificationCount();
+                  },
+                ),
+                if (_unreadNotificationCount > 0)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      child: Text(
+                        _unreadNotificationCount > 99
+                            ? '99+'
+                            : '$_unreadNotificationCount',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+
+          // ── Tombol Login ───────────────────────────────────────────
           if (!AuthSession.isLoggedIn)
             TextButton.icon(
-              icon: const Icon(Icons.login_rounded, size: 18, color: AppColors.primaryBlue),
+              icon: const Icon(
+                Icons.login_rounded,
+                size: 18,
+                color: AppColors.primaryBlue,
+              ),
               label: Text(
                 'Masuk',
                 style: AppTypography.caption.copyWith(
@@ -174,8 +298,12 @@ class _HomePageState extends State<HomePage> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
+              onPressed: () {
+                Navigator.pushNamed(context, AppRoutes.login);
+              },
             ),
+
+          // ── Tombol Logout ──────────────────────────────────────────
           if (AuthSession.isLoggedIn)
             IconButton(
               icon: const Icon(Icons.logout_rounded, color: AppColors.alertRed),
@@ -186,7 +314,8 @@ class _HomePageState extends State<HomePage> {
                   builder: (ctx) => AlertDialog(
                     title: const Text('Keluar dari Akun?'),
                     content: Text(
-                      'Sesi akun ${AuthSession.currentUserEmail ?? ''} akan diakhiri.',
+                      'Sesi akun ${AuthSession.currentUserEmail ?? ''} '
+                      'akan diakhiri.',
                     ),
                     actions: [
                       TextButton(
@@ -196,10 +325,15 @@ class _HomePageState extends State<HomePage> {
                       TextButton(
                         onPressed: () async {
                           await AuthSession.logout();
+
                           if (!ctx.mounted) return;
+
                           Navigator.pop(ctx);
+
                           if (!context.mounted) return;
+
                           ScaffoldMessenger.of(context).removeCurrentSnackBar();
+
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Anda telah keluar dari akun.'),
@@ -207,9 +341,16 @@ class _HomePageState extends State<HomePage> {
                               duration: Duration(seconds: 2),
                             ),
                           );
-                          Navigator.pushReplacementNamed(context, AppRoutes.main);
+
+                          Navigator.pushReplacementNamed(
+                            context,
+                            AppRoutes.main,
+                          );
                         },
-                        child: const Text('Keluar', style: TextStyle(color: AppColors.alertRed)),
+                        child: const Text(
+                          'Keluar',
+                          style: TextStyle(color: AppColors.alertRed),
+                        ),
                       ),
                     ],
                   ),
@@ -218,6 +359,8 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
+
+      // ── Body ─────────────────────────────────────────────────────────
       body: RefreshIndicator(
         onRefresh: _loadLiveStatistics,
         child: SingleChildScrollView(
@@ -226,11 +369,12 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Hero Card: Rata-Rata Harga DKI Jakarta ────────────────────
+              // Hero Card: Rata-Rata Harga DKI Jakarta.
               _buildHeroCard(),
+
               const SizedBox(height: AppSizes.lg),
 
-              // ── Section: Statistik Per Wilayah ────────────────────────────
+              // Section: Statistik Per Wilayah.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -255,18 +399,22 @@ class _HomePageState extends State<HomePage> {
                     ),
                 ],
               ),
+
               const SizedBox(height: AppSizes.xs),
+
               Text(
                 'Rata-rata harga per kota administrasi',
                 style: AppTypography.bodySmall,
               ),
+
               const SizedBox(height: AppSizes.md),
 
-              // ── Bar Chart ─────────────────────────────────────────────────
+              // Bar Chart.
               _buildBarChart(),
+
               const SizedBox(height: AppSizes.lg),
 
-              // ── Daftar Kota ───────────────────────────────────────────────
+              // Daftar Kota.
               ..._cityStats.map(_buildCityTile),
 
               const SizedBox(height: AppSizes.xxl),
@@ -298,7 +446,11 @@ class _HomePageState extends State<HomePage> {
         children: [
           Row(
             children: [
-              Icon(Icons.location_city_rounded, size: 18, color: AppColors.white.withValues(alpha: 0.7)),
+              Icon(
+                Icons.location_city_rounded,
+                size: 18,
+                color: AppColors.white.withValues(alpha: 0.7),
+              ),
               const SizedBox(width: AppSizes.xs),
               Text(
                 'DKI Jakarta',
@@ -308,6 +460,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
+
           const SizedBox(height: AppSizes.md),
 
           Text(
@@ -316,16 +469,19 @@ class _HomePageState extends State<HomePage> {
               color: AppColors.white.withValues(alpha: 0.8),
             ),
           ),
+
           const SizedBox(height: AppSizes.xs),
+
           Text(
             _formatBillions(_avgPrice),
             style: AppTypography.displayNominal.copyWith(
               color: AppColors.white,
             ),
           ),
+
           const SizedBox(height: AppSizes.base),
 
-          // Avg per m²
+          // Average price per m².
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.md,
@@ -338,7 +494,11 @@ class _HomePageState extends State<HomePage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.straighten_rounded, size: 16, color: AppColors.white.withValues(alpha: 0.7)),
+                Icon(
+                  Icons.straighten_rounded,
+                  size: 16,
+                  color: AppColors.white.withValues(alpha: 0.7),
+                ),
                 const SizedBox(width: AppSizes.xs),
                 Text(
                   _formatPerSqm(_avgPricePerM2),
@@ -381,7 +541,12 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         children: _cityStats.map((stat) {
           final fraction = maxVal > 0 ? (stat['avg'] as int) / maxVal : 0.0;
-          final cityName = (stat['city'] as String).replaceAll('Jakarta ', 'Jak. ');
+
+          final cityName = (stat['city'] as String).replaceAll(
+            'Jakarta ',
+            'Jak. ',
+          );
+
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSizes.md),
             child: Row(
@@ -396,7 +561,9 @@ class _HomePageState extends State<HomePage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+
                 const SizedBox(width: AppSizes.sm),
+
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
@@ -405,7 +572,9 @@ class _HomePageState extends State<HomePage> {
                       minHeight: 14,
                       backgroundColor: AppColors.inputSurface,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primaryBlue.withValues(alpha: 0.15 + fraction.clamp(0.0, 1.0) * 0.85),
+                        AppColors.primaryBlue.withValues(
+                          alpha: 0.15 + fraction.clamp(0.0, 1.0) * 0.85,
+                        ),
                       ),
                     ),
                   ),
@@ -418,7 +587,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Tile daftar kota dengan harga rata-rata dan persentase deviasi/perubahan.
+  /// Tile daftar kota dengan harga rata-rata dan persentase deviasi.
   Widget _buildCityTile(Map<String, dynamic> stat) {
     final change = (stat['change'] as num).toDouble();
     final isPositive = change >= 0;
@@ -439,18 +608,23 @@ class _HomePageState extends State<HomePage> {
       ),
       child: Row(
         children: [
-          // City icon
+          // City icon.
           Container(
             padding: const EdgeInsets.all(AppSizes.sm),
             decoration: BoxDecoration(
               color: AppColors.infoBlueBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
-            child: const Icon(Icons.apartment_rounded, size: 22, color: AppColors.primaryBlue),
+            child: const Icon(
+              Icons.apartment_rounded,
+              size: 22,
+              color: AppColors.primaryBlue,
+            ),
           ),
+
           const SizedBox(width: AppSizes.md),
 
-          // City name & avg
+          // City name and average price.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,29 +639,37 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
 
-          // Change badge
+          // Change badge.
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.sm,
               vertical: AppSizes.xs,
             ),
             decoration: BoxDecoration(
-              color: isPositive ? AppColors.successGreenBg : AppColors.alertRedBg,
+              color: isPositive
+                  ? AppColors.successGreenBg
+                  : AppColors.alertRedBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  isPositive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                  isPositive
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
                   size: 14,
-                  color: isPositive ? AppColors.successGreen : AppColors.alertRed,
+                  color: isPositive
+                      ? AppColors.successGreen
+                      : AppColors.alertRed,
                 ),
                 const SizedBox(width: 2),
                 Text(
                   '${change.abs().toStringAsFixed(1)}%',
                   style: AppTypography.captionSmall.copyWith(
-                    color: isPositive ? AppColors.successGreen : AppColors.alertRed,
+                    color: isPositive
+                        ? AppColors.successGreen
+                        : AppColors.alertRed,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,43 +30,62 @@ class ApiClient {
       'Accept': 'application/json',
     };
 
-    if (requireAuth && AuthSession.token != null && AuthSession.token!.isNotEmpty) {
+    if (requireAuth &&
+        AuthSession.token != null &&
+        AuthSession.token!.isNotEmpty) {
       headers['Authorization'] = 'Bearer ${AuthSession.token}';
     }
 
     if (extraHeaders != null) {
       headers.addAll(extraHeaders);
     }
+
     return headers;
   }
 
-  /// Request GET dengan autentikasi opsional & timeout guard.
+  /// Request GET dengan query parameters dan autentikasi opsional.
   static Future<dynamic> get(
     String url, {
     Map<String, String>? headers,
+    Map<String, String>? queryParameters,
     bool requireAuth = true,
   }) async {
     try {
+      final uri = Uri.parse(url).replace(
+        queryParameters: queryParameters,
+      );
+
       final response = await _client
           .get(
-            Uri.parse(url),
-            headers: _buildHeaders(extraHeaders: headers, requireAuth: requireAuth),
+            uri,
+            headers: _buildHeaders(
+              extraHeaders: headers,
+              requireAuth: requireAuth,
+            ),
           )
           .timeout(ApiConstants.timeoutDuration);
 
       return _handleResponse(response);
     } on SocketException catch (e) {
-      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
+      throw NetworkFailure(
+        'Gagal terhubung ke server backend: ${e.message}',
+      );
     } on TimeoutException {
-      throw const NetworkFailure('Koneksi ke backend server waktu habis (timeout)');
+      throw const NetworkFailure(
+        'Koneksi ke backend server waktu habis (timeout)',
+      );
     } on FormatException catch (e) {
-      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
+      throw ValidationFailure(
+        'Format URL API tidak valid: ${e.message}',
+      );
     } on http.ClientException catch (e) {
-      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
+      throw NetworkFailure(
+        'Kesalahan koneksi HTTP: ${e.message}',
+      );
     }
   }
 
-  /// Request POST dengan payload JSON & timeout guard.
+  /// Request POST dengan payload JSON dan timeout guard.
   static Future<dynamic> post(
     String url, {
     Map<String, dynamic>? body,
@@ -76,24 +96,35 @@ class ApiClient {
       final response = await _client
           .post(
             Uri.parse(url),
-            headers: _buildHeaders(extraHeaders: headers, requireAuth: requireAuth),
+            headers: _buildHeaders(
+              extraHeaders: headers,
+              requireAuth: requireAuth,
+            ),
             body: body != null ? jsonEncode(body) : null,
           )
           .timeout(ApiConstants.timeoutDuration);
 
       return _handleResponse(response);
     } on SocketException catch (e) {
-      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
+      throw NetworkFailure(
+        'Gagal terhubung ke server backend: ${e.message}',
+      );
     } on TimeoutException {
-      throw const NetworkFailure('Koneksi ke backend server waktu habis (timeout)');
+      throw const NetworkFailure(
+        'Koneksi ke backend server waktu habis (timeout)',
+      );
     } on FormatException catch (e) {
-      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
+      throw ValidationFailure(
+        'Format URL API tidak valid: ${e.message}',
+      );
     } on http.ClientException catch (e) {
-      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
+      throw NetworkFailure(
+        'Kesalahan koneksi HTTP: ${e.message}',
+      );
     }
   }
 
-  /// Request PUT dengan payload JSON & timeout guard.
+  /// Request PUT dengan payload JSON dan timeout guard.
   static Future<dynamic> put(
     String url, {
     Map<String, dynamic>? body,
@@ -104,38 +135,97 @@ class ApiClient {
       final response = await _client
           .put(
             Uri.parse(url),
-            headers: _buildHeaders(extraHeaders: headers, requireAuth: requireAuth),
+            headers: _buildHeaders(
+              extraHeaders: headers,
+              requireAuth: requireAuth,
+            ),
             body: body != null ? jsonEncode(body) : null,
           )
           .timeout(ApiConstants.timeoutDuration);
 
       return _handleResponse(response);
     } on SocketException catch (e) {
-      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
+      throw NetworkFailure(
+        'Gagal terhubung ke server backend: ${e.message}',
+      );
     } on TimeoutException {
-      throw const NetworkFailure('Koneksi ke backend server waktu habis (timeout)');
+      throw const NetworkFailure(
+        'Koneksi ke backend server waktu habis (timeout)',
+      );
     } on FormatException catch (e) {
-      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
+      throw ValidationFailure(
+        'Format URL API tidak valid: ${e.message}',
+      );
     } on http.ClientException catch (e) {
-      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
+      throw NetworkFailure(
+        'Kesalahan koneksi HTTP: ${e.message}',
+      );
     }
   }
 
-  /// Memeriksa kesehatan server backend Flask (`GET /health`).
+  /// Request PATCH dengan payload JSON dan timeout guard.
+  static Future<dynamic> patch(
+    String url, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+    bool requireAuth = true,
+  }) async {
+    try {
+      final response = await _client
+          .patch(
+            Uri.parse(url),
+            headers: _buildHeaders(
+              extraHeaders: headers,
+              requireAuth: requireAuth,
+            ),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(ApiConstants.timeoutDuration);
+
+      return _handleResponse(response);
+    } on SocketException catch (e) {
+      throw NetworkFailure(
+        'Gagal terhubung ke server backend: ${e.message}',
+      );
+    } on TimeoutException {
+      throw const NetworkFailure(
+        'Koneksi ke backend server waktu habis (timeout)',
+      );
+    } on FormatException catch (e) {
+      throw ValidationFailure(
+        'Format URL API tidak valid: ${e.message}',
+      );
+    } on http.ClientException catch (e) {
+      throw NetworkFailure(
+        'Kesalahan koneksi HTTP: ${e.message}',
+      );
+    }
+  }
+
+  /// Memeriksa kesehatan server backend Flask.
   static Future<Map<String, dynamic>> checkHealth() async {
-    final result = await get(ApiConstants.healthCheckUrl, requireAuth: false);
+    final result = await get(
+      ApiConstants.healthCheckUrl,
+      requireAuth: false,
+    );
+
     if (result is Map<String, dynamic>) {
       return result;
     }
+
     if (result is Map) {
       return Map<String, dynamic>.from(result);
     }
-    throw const ServerFailure('Respon healthcheck tidak valid dari server');
+
+    throw const ServerFailure(
+      'Respon healthcheck tidak valid dari server',
+    );
   }
 
-  /// Pemrosesan respon status HTTP dan penanganan error standar REST API Flask.
+  /// Pemrosesan response HTTP dan penanganan error REST API.
   static dynamic _handleResponse(http.Response response) {
     dynamic decoded;
+
     try {
       decoded = jsonDecode(response.body);
     } catch (_) {
@@ -152,13 +242,19 @@ class ApiClient {
           'Server mengembalikan respon non-JSON. Periksa URL API backend.',
         );
       }
+
       return decoded;
-    } else if (response.statusCode == 400 || response.statusCode == 422) {
-      final details = (decoded is Map && decoded['details'] is List && (decoded['details'] as List).isNotEmpty)
+    } else if (response.statusCode == 400 ||
+        response.statusCode == 422) {
+      final details = (decoded is Map &&
+              decoded['details'] is List &&
+              (decoded['details'] as List).isNotEmpty)
           ? (decoded['details'] as List).join(', ')
           : message;
+
       throw ValidationFailure(details);
-    } else if (response.statusCode == 401 || response.statusCode == 403) {
+    } else if (response.statusCode == 401 ||
+        response.statusCode == 403) {
       throw AuthFailure(message);
     } else if (response.statusCode == 404) {
       throw ServerFailure(
