@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,6 +13,9 @@ class ApiClient {
   ApiClient._();
 
   static http.Client _client = http.Client();
+
+  /// Mencegah beberapa request 401 menghapus sesi secara bersamaan.
+  static bool _isHandlingUnauthorized = false;
 
   /// Setter client untuk keperluan mock testing.
   static set client(http.Client customClient) {
@@ -51,9 +53,7 @@ class ApiClient {
     bool requireAuth = true,
   }) async {
     try {
-      final uri = Uri.parse(url).replace(
-        queryParameters: queryParameters,
-      );
+      final uri = Uri.parse(url).replace(queryParameters: queryParameters);
 
       final response = await _client
           .get(
@@ -65,23 +65,17 @@ class ApiClient {
           )
           .timeout(ApiConstants.timeoutDuration);
 
-      return _handleResponse(response);
+      return await _handleResponse(response, requireAuth: requireAuth);
     } on SocketException catch (e) {
-      throw NetworkFailure(
-        'Gagal terhubung ke server backend: ${e.message}',
-      );
+      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
     } on TimeoutException {
       throw const NetworkFailure(
         'Koneksi ke backend server waktu habis (timeout)',
       );
     } on FormatException catch (e) {
-      throw ValidationFailure(
-        'Format URL API tidak valid: ${e.message}',
-      );
+      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
     } on http.ClientException catch (e) {
-      throw NetworkFailure(
-        'Kesalahan koneksi HTTP: ${e.message}',
-      );
+      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
     }
   }
 
@@ -104,23 +98,17 @@ class ApiClient {
           )
           .timeout(ApiConstants.timeoutDuration);
 
-      return _handleResponse(response);
+      return await _handleResponse(response, requireAuth: requireAuth);
     } on SocketException catch (e) {
-      throw NetworkFailure(
-        'Gagal terhubung ke server backend: ${e.message}',
-      );
+      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
     } on TimeoutException {
       throw const NetworkFailure(
         'Koneksi ke backend server waktu habis (timeout)',
       );
     } on FormatException catch (e) {
-      throw ValidationFailure(
-        'Format URL API tidak valid: ${e.message}',
-      );
+      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
     } on http.ClientException catch (e) {
-      throw NetworkFailure(
-        'Kesalahan koneksi HTTP: ${e.message}',
-      );
+      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
     }
   }
 
@@ -143,23 +131,17 @@ class ApiClient {
           )
           .timeout(ApiConstants.timeoutDuration);
 
-      return _handleResponse(response);
+      return await _handleResponse(response, requireAuth: requireAuth);
     } on SocketException catch (e) {
-      throw NetworkFailure(
-        'Gagal terhubung ke server backend: ${e.message}',
-      );
+      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
     } on TimeoutException {
       throw const NetworkFailure(
         'Koneksi ke backend server waktu habis (timeout)',
       );
     } on FormatException catch (e) {
-      throw ValidationFailure(
-        'Format URL API tidak valid: ${e.message}',
-      );
+      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
     } on http.ClientException catch (e) {
-      throw NetworkFailure(
-        'Kesalahan koneksi HTTP: ${e.message}',
-      );
+      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
     }
   }
 
@@ -182,32 +164,23 @@ class ApiClient {
           )
           .timeout(ApiConstants.timeoutDuration);
 
-      return _handleResponse(response);
+      return await _handleResponse(response, requireAuth: requireAuth);
     } on SocketException catch (e) {
-      throw NetworkFailure(
-        'Gagal terhubung ke server backend: ${e.message}',
-      );
+      throw NetworkFailure('Gagal terhubung ke server backend: ${e.message}');
     } on TimeoutException {
       throw const NetworkFailure(
         'Koneksi ke backend server waktu habis (timeout)',
       );
     } on FormatException catch (e) {
-      throw ValidationFailure(
-        'Format URL API tidak valid: ${e.message}',
-      );
+      throw ValidationFailure('Format URL API tidak valid: ${e.message}');
     } on http.ClientException catch (e) {
-      throw NetworkFailure(
-        'Kesalahan koneksi HTTP: ${e.message}',
-      );
+      throw NetworkFailure('Kesalahan koneksi HTTP: ${e.message}');
     }
   }
 
   /// Memeriksa kesehatan server backend Flask.
   static Future<Map<String, dynamic>> checkHealth() async {
-    final result = await get(
-      ApiConstants.healthCheckUrl,
-      requireAuth: false,
-    );
+    final result = await get(ApiConstants.healthCheckUrl, requireAuth: false);
 
     if (result is Map<String, dynamic>) {
       return result;
@@ -217,13 +190,14 @@ class ApiClient {
       return Map<String, dynamic>.from(result);
     }
 
-    throw const ServerFailure(
-      'Respon healthcheck tidak valid dari server',
-    );
+    throw const ServerFailure('Respon healthcheck tidak valid dari server');
   }
 
   /// Pemrosesan response HTTP dan penanganan error REST API.
-  static dynamic _handleResponse(http.Response response) {
+  static Future<dynamic> _handleResponse(
+    http.Response response, {
+    required bool requireAuth,
+  }) async {
     dynamic decoded;
 
     try {
@@ -244,28 +218,51 @@ class ApiClient {
       }
 
       return decoded;
-    } else if (response.statusCode == 400 ||
-        response.statusCode == 422) {
-      final details = (decoded is Map &&
+    }
+
+    if (response.statusCode == 400 || response.statusCode == 422) {
+      final details =
+          (decoded is Map &&
               decoded['details'] is List &&
               (decoded['details'] as List).isNotEmpty)
           ? (decoded['details'] as List).join(', ')
           : message;
 
       throw ValidationFailure(details);
-    } else if (response.statusCode == 401 ||
-        response.statusCode == 403) {
+    }
+
+    if (response.statusCode == 401) {
+      if (requireAuth && !_isHandlingUnauthorized) {
+        _isHandlingUnauthorized = true;
+
+        try {
+          await AuthSession.clearLocalSession();
+        } catch (_) {
+          // Tetap lempar AuthFailure meskipun penghapusan storage gagal.
+        } finally {
+          _isHandlingUnauthorized = false;
+        }
+      }
+
       throw AuthFailure(message);
-    } else if (response.statusCode == 404) {
+    }
+
+    if (response.statusCode == 403) {
+      throw AuthFailure(message);
+    }
+
+    if (response.statusCode == 404) {
       throw ServerFailure(
         decoded is Map && decoded['message'] != null
             ? message
             : 'Endpoint API tidak ditemukan (404). Periksa URL server backend.',
       );
-    } else if (response.statusCode == 409) {
-      throw ValidationFailure(message);
-    } else {
-      throw ServerFailure(message);
     }
+
+    if (response.statusCode == 409) {
+      throw ValidationFailure(message);
+    }
+
+    throw ServerFailure(message);
   }
 }
