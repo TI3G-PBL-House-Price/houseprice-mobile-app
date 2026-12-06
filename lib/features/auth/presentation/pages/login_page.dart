@@ -8,6 +8,7 @@ import '../../../../core/widgets/gradient_button.dart';
 import '../../../../routes.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
+import '../../../../core/validators/app_validators.dart';
 
 /// Halaman Masuk Akun / Login (Dengan Akun Demo untuk Testing).
 /// Referensi: docs/docs/design-system.md § 3C & docs/docs/testing.md § 2A
@@ -26,7 +27,6 @@ class _LoginPageState extends State<LoginPage> {
   String? _passwordError;
   bool _isLoading = false;
 
-  final RegExp _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
 
   @override
   void dispose() {
@@ -42,11 +42,7 @@ class _LoginPageState extends State<LoginPage> {
     String? emailErr;
     String? passwordErr;
 
-    if (email.isEmpty) {
-      emailErr = 'Email tidak boleh kosong';
-    } else if (!_emailRegex.hasMatch(email)) {
-      emailErr = 'Format alamat email tidak valid';
-    }
+    emailErr = AppValidators.validateEmail(email);
 
     if (password.isEmpty) {
       passwordErr = 'Kata sandi tidak boleh kosong';
