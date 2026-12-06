@@ -68,6 +68,7 @@ class _ResultPageState extends State<ResultPage> {
   void _evaluasiKewajaran() {
     final rawText = _penawaranCtrl.text.replaceAll(RegExp(r'[^\d]'), '');
     final penawaran = double.tryParse(rawText) ?? 0;
+
     if (penawaran <= 0) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
@@ -82,14 +83,17 @@ class _ResultPageState extends State<ResultPage> {
     setState(() => _isEvaluating = true);
 
     final d = widget.data;
+
     Future.delayed(const Duration(milliseconds: 400), () {
       if (!mounted) return;
+
       final result = KewajaranCalculator.evaluasi(
         hargaPenawaran: penawaran,
         estimasiMin: d.lowerBound.toDouble(),
         estimasiMax: d.upperBound.toDouble(),
         hargaEstimasi: d.predictedPrice,
       );
+
       setState(() {
         _kewajaranResult = result;
         _isEvaluating = false;
@@ -105,21 +109,26 @@ class _ResultPageState extends State<ResultPage> {
         ..removeCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Silakan masuk terlebih dahulu untuk menyimpan estimasi.'),
+            content: Text(
+              'Silakan masuk terlebih dahulu untuk menyimpan estimasi.',
+            ),
             backgroundColor: AppColors.primaryNavy,
             duration: Duration(seconds: 2),
           ),
         );
+
       Navigator.pushNamed(context, AppRoutes.login);
       return;
     }
 
     final d = widget.data;
+
     HistoryBottomSheet.addRecord(
       type: 'prediksi',
       location: '${d.city} - ${d.district}',
       result: d.midPrice,
     );
+
     setState(() => _saved = true);
 
     ScaffoldMessenger.of(context)
@@ -135,6 +144,7 @@ class _ResultPageState extends State<ResultPage> {
 
   Future<void> _share() async {
     final d = widget.data;
+
     final text = 'Estimasi Nilai Pasar Properti\n'
         '${d.district}, ${d.city}\n'
         'Luas tanah ${d.landArea} m\u00B2, luas bangunan ${d.buildingArea} m\u00B2\n'
@@ -142,6 +152,7 @@ class _ResultPageState extends State<ResultPage> {
         '(${_full(d.lowerBound)} - ${_full(d.upperBound)})';
 
     await Clipboard.setData(ClipboardData(text: text));
+
     if (!mounted) return;
 
     ScaffoldMessenger.of(context)
@@ -173,24 +184,44 @@ class _ResultPageState extends State<ResultPage> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.history_rounded,
+              color: AppColors.textSecondary,
+            ),
             tooltip: 'Riwayat',
             onPressed: () {
               HistoryBottomSheet.show(context);
             },
           ),
-          if (!AuthSession.isLoggedIn)
-            TextButton.icon(
-              icon: const Icon(Icons.login_rounded, size: 18, color: AppColors.primaryBlue),
-              label: Text(
-                'Masuk',
-                style: AppTypography.caption.copyWith(
+
+          // BUG-01: UI Masuk mengikuti perubahan status login secara reaktif.
+          ValueListenableBuilder<bool>(
+            valueListenable: AuthSession.loginState,
+            builder: (context, isLoggedIn, child) {
+              if (isLoggedIn) {
+                return const SizedBox.shrink();
+              }
+
+              return TextButton.icon(
+                icon: const Icon(
+                  Icons.login_rounded,
+                  size: 18,
                   color: AppColors.primaryBlue,
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
-            ),
+                label: Text(
+                  'Masuk',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.pushNamed(context, AppRoutes.login);
+                },
+              );
+            },
+          ),
+
           const SizedBox(width: AppSizes.xs),
         ],
       ),
@@ -246,7 +277,11 @@ class _ResultPageState extends State<ResultPage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bar_chart_rounded, size: 18, color: AppColors.primaryBlue),
+                    const Icon(
+                      Icons.bar_chart_rounded,
+                      size: 18,
+                      color: AppColors.primaryBlue,
+                    ),
                     const SizedBox(width: AppSizes.xs),
                     Text(
                       'ESTIMASI NILAI PASAR',
@@ -258,16 +293,25 @@ class _ResultPageState extends State<ResultPage> {
                   ],
                 ),
                 const Divider(height: AppSizes.lg),
-                Text('Rentang Harga Pasar Wajar', style: AppTypography.bodySmall),
+                Text(
+                  'Rentang Harga Pasar Wajar',
+                  style: AppTypography.bodySmall,
+                ),
                 const SizedBox(height: AppSizes.sm),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.end,
                   spacing: AppSizes.sm,
                   children: [
-                    Text(_short(d.lowerBound), style: AppTypography.headlineBold),
+                    Text(
+                      _short(d.lowerBound),
+                      style: AppTypography.headlineBold,
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('sampai', style: AppTypography.bodySmall),
+                      child: Text(
+                        'sampai',
+                        style: AppTypography.bodySmall,
+                      ),
                     ),
                     Text(
                       _short(d.upperBound),
@@ -295,7 +339,10 @@ class _ResultPageState extends State<ResultPage> {
                 if (d.algorithm != null || d.modelVersion != null) ...[
                   const SizedBox(height: AppSizes.sm),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.sm,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primaryBlue.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(AppSizes.radiusSm),
@@ -303,10 +350,16 @@ class _ResultPageState extends State<ResultPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.memory_rounded, size: 14, color: AppColors.primaryBlue),
+                        const Icon(
+                          Icons.memory_rounded,
+                          size: 14,
+                          color: AppColors.primaryBlue,
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          '${d.algorithm ?? 'XGBoost'} (${d.modelVersion ?? 'v2.0.0'})${d.latencyMs != null ? ' • ${d.latencyMs}ms' : ''}',
+                          '${d.algorithm ?? 'XGBoost'} '
+                          '(${d.modelVersion ?? 'v2.0.0'})'
+                          '${d.latencyMs != null ? ' • ${d.latencyMs}ms' : ''}',
                           style: AppTypography.captionSmall.copyWith(
                             color: AppColors.primaryBlue,
                             fontWeight: FontWeight.w600,
@@ -334,7 +387,10 @@ class _ResultPageState extends State<ResultPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Harga Rata-Rata Bangunan', style: AppTypography.bodySmall),
+                Text(
+                  'Harga Rata-Rata Bangunan',
+                  style: AppTypography.bodySmall,
+                ),
                 Text(
                   _perM2(d.avgPerM2),
                   style: AppTypography.caption.copyWith(
@@ -361,10 +417,17 @@ class _ResultPageState extends State<ResultPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.fact_check_rounded, size: 22, color: AppColors.primaryBlue),
+              const Icon(
+                Icons.fact_check_rounded,
+                size: 22,
+                color: AppColors.primaryBlue,
+              ),
               const SizedBox(width: AppSizes.sm),
               Expanded(
-                child: Text('Berdasarkan Data Properti', style: AppTypography.sectionHeader),
+                child: Text(
+                  'Berdasarkan Data Properti',
+                  style: AppTypography.sectionHeader,
+                ),
               ),
               GestureDetector(
                 onTap: () => Navigator.pop(context),
@@ -379,9 +442,17 @@ class _ResultPageState extends State<ResultPage> {
             ],
           ),
           const SizedBox(height: AppSizes.md),
-          _InfoTile(icon: Icons.location_city_rounded, label: 'Kota', value: d.city),
+          _InfoTile(
+            icon: Icons.location_city_rounded,
+            label: 'Kota',
+            value: d.city,
+          ),
           const SizedBox(height: AppSizes.sm),
-          _InfoTile(icon: Icons.location_on_rounded, label: 'Kecamatan', value: d.district),
+          _InfoTile(
+            icon: Icons.location_on_rounded,
+            label: 'Kecamatan',
+            value: d.district,
+          ),
           const SizedBox(height: AppSizes.sm),
           Row(
             children: [
@@ -433,7 +504,7 @@ class _ResultPageState extends State<ResultPage> {
     );
   }
 
-  /// CARD 3: Cek Kewajaran Harga Penawaran (dari fitur price-fairness-check)
+  /// CARD 3: Cek Kewajaran Harga Penawaran
   Widget _buildFairnessCard() {
     return Container(
       width: double.infinity,
@@ -450,11 +521,18 @@ class _ResultPageState extends State<ResultPage> {
                   color: AppColors.primaryBlue.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(AppSizes.radiusSm),
                 ),
-                child: const Icon(Icons.price_check_rounded, size: 22, color: AppColors.primaryBlue),
+                child: const Icon(
+                  Icons.price_check_rounded,
+                  size: 22,
+                  color: AppColors.primaryBlue,
+                ),
               ),
               const SizedBox(width: AppSizes.md),
               Expanded(
-                child: Text('Cek Kewajaran Harga', style: AppTypography.sectionHeader),
+                child: Text(
+                  'Cek Kewajaran Harga',
+                  style: AppTypography.sectionHeader,
+                ),
               ),
             ],
           ),
@@ -471,9 +549,14 @@ class _ResultPageState extends State<ResultPage> {
             inputFormatters: [ThousandsSeparatorInputFormatter()],
             decoration: InputDecoration(
               hintText: 'Contoh: 2.500.000.000',
-              prefixIcon: const Icon(Icons.payments_rounded, color: AppColors.textHint),
+              prefixIcon: const Icon(
+                Icons.payments_rounded,
+                color: AppColors.textHint,
+              ),
               prefixText: 'Rp  ',
-              prefixStyle: AppTypography.inputContent.copyWith(color: AppColors.primaryBlue),
+              prefixStyle: AppTypography.inputContent.copyWith(
+                color: AppColors.primaryBlue,
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.md),
@@ -485,14 +568,19 @@ class _ResultPageState extends State<ResultPage> {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.white))
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
                   : const Icon(Icons.assessment_rounded, size: 18),
-              label: Text(_isEvaluating ? 'Mengevaluasi...' : 'Evaluasi Kewajaran'),
+              label: Text(
+                _isEvaluating ? 'Mengevaluasi...' : 'Evaluasi Kewajaran',
+              ),
               onPressed: _isEvaluating ? null : _evaluasiKewajaran,
             ),
           ),
 
-          // ── Hasil Evaluasi (muncul setelah tombol ditekan) ───────────────
+          // ── Hasil Evaluasi ─────────────────────────────────────────────
           if (_kewajaranResult != null) ...[
             const SizedBox(height: AppSizes.base),
             const Divider(),
@@ -528,13 +616,15 @@ class _ResultPageState extends State<ResultPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Status badge besar
         Center(
           child: Column(
             children: [
               Icon(statusIcon, color: statusColor, size: 40),
               const SizedBox(height: AppSizes.sm),
-              StatusBadge(type: badgeType, label: kr.labelStatus),
+              StatusBadge(
+                type: badgeType,
+                label: kr.labelStatus,
+              ),
             ],
           ),
         ),
@@ -544,11 +634,21 @@ class _ResultPageState extends State<ResultPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            _nilaiBox('Harga Penawaran',
-                _short(kr.hargaPenawaran.round()), statusColor),
-            Container(width: 1, height: 50, color: AppColors.inputSurface),
-            _nilaiBox('Estimasi Pasar',
-                _short(kr.hargaEstimasi.round()), AppColors.textSecondary),
+            _nilaiBox(
+              'Harga Penawaran',
+              _short(kr.hargaPenawaran.round()),
+              statusColor,
+            ),
+            Container(
+              width: 1,
+              height: 50,
+              color: AppColors.inputSurface,
+            ),
+            _nilaiBox(
+              'Estimasi Pasar',
+              _short(kr.hargaEstimasi.round()),
+              AppColors.textSecondary,
+            ),
           ],
         ),
         const SizedBox(height: AppSizes.sm),
@@ -559,22 +659,34 @@ class _ResultPageState extends State<ResultPage> {
           decoration: BoxDecoration(
             color: statusColor.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-            border: Border.all(color: statusColor.withValues(alpha: 0.2)),
+            border: Border.all(
+              color: statusColor.withValues(alpha: 0.2),
+            ),
           ),
-          child: Row(children: [
-            Icon(Icons.percent, color: statusColor, size: 20),
-            const SizedBox(width: AppSizes.sm),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Deviasi Harga',
-                  style: AppTypography.captionSmall
-                      .copyWith(color: AppColors.textSecondary)),
-              Text(
-                '${kr.deviasi.abs() < 0.05 ? '0.0' : '${kr.deviasi >= 0 ? '+' : ''}${kr.deviasi.toStringAsFixed(1)}'}% dari estimasi pasar',
-                style: AppTypography.caption
-                    .copyWith(fontWeight: FontWeight.bold, color: statusColor),
+          child: Row(
+            children: [
+              Icon(Icons.percent, color: statusColor, size: 20),
+              const SizedBox(width: AppSizes.sm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Deviasi Harga',
+                    style: AppTypography.captionSmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    '${kr.deviasi.abs() < 0.05 ? '0.0' : '${kr.deviasi >= 0 ? '+' : ''}${kr.deviasi.toStringAsFixed(1)}'}% dari estimasi pasar',
+                    style: AppTypography.caption.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                    ),
+                  ),
+                ],
               ),
-            ]),
-          ]),
+            ],
+          ),
         ),
         const SizedBox(height: AppSizes.sm),
 
@@ -585,61 +697,103 @@ class _ResultPageState extends State<ResultPage> {
             color: AppColors.inputSurface,
             borderRadius: BorderRadius.circular(AppSizes.radiusMd),
           ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.lightbulb_outline, color: AppColors.textSecondary, size: 16),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              child: Text(kr.saran,
-                  style: AppTypography.captionSmall
-                      .copyWith(color: AppColors.textSecondary, height: 1.5)),
-            ),
-          ]),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.lightbulb_outline,
+                color: AppColors.textSecondary,
+                size: 16,
+              ),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: Text(
+                  kr.saran,
+                  style: AppTypography.captionSmall.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSizes.sm),
 
         // Rentang kewajaran
-        _batasRow('Batas Bawah (Murah)',
-            CurrencyFormatter.formatRupiah(kr.batasWajarBawah), AppColors.successGreen),
+        _batasRow(
+          'Batas Bawah (Murah)',
+          CurrencyFormatter.formatRupiah(kr.batasWajarBawah),
+          AppColors.successGreen,
+        ),
         const SizedBox(height: 4),
-        _batasRow('Estimasi Nilai Tengah',
-            CurrencyFormatter.formatRupiah(kr.hargaEstimasi), AppColors.primaryBlue),
+        _batasRow(
+          'Estimasi Nilai Tengah',
+          CurrencyFormatter.formatRupiah(kr.hargaEstimasi),
+          AppColors.primaryBlue,
+        ),
         const SizedBox(height: 4),
-        _batasRow('Batas Atas (Mahal)',
-            CurrencyFormatter.formatRupiah(kr.batasWajarAtas), AppColors.alertRed),
+        _batasRow(
+          'Batas Atas (Mahal)',
+          CurrencyFormatter.formatRupiah(kr.batasWajarAtas),
+          AppColors.alertRed,
+        ),
       ],
     );
   }
 
   Widget _nilaiBox(String label, String value, Color color) {
-    return Column(children: [
-      Text(label,
-          style: AppTypography.captionSmall
-              .copyWith(color: AppColors.textSecondary),
-          textAlign: TextAlign.center),
-      const SizedBox(height: 4),
-      Text(value,
-          style: AppTypography.caption
-              .copyWith(fontWeight: FontWeight.bold, color: color),
-          textAlign: TextAlign.center),
-    ]);
+    return Column(
+      children: [
+        Text(
+          label,
+          style: AppTypography.captionSmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: AppTypography.caption.copyWith(
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
   }
 
   Widget _batasRow(String label, String value, Color color) {
-    return Row(children: [
-      Container(
+    return Row(
+      children: [
+        Container(
           width: 4,
           height: 20,
           decoration: BoxDecoration(
-              color: color, borderRadius: BorderRadius.circular(2))),
-      const SizedBox(width: AppSizes.sm),
-      Expanded(
-          child: Text(label,
-              style: AppTypography.captionSmall
-                  .copyWith(color: AppColors.textSecondary))),
-      Text(value,
-          style: AppTypography.caption
-              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-    ]);
+            color: color,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: AppSizes.sm),
+        Expanded(
+          child: Text(
+            label,
+            style: AppTypography.captionSmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: AppTypography.caption.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
   }
 
   /// Tombol aksi bawah: Hitung Ulang, Simpan, Bagikan
@@ -753,7 +907,11 @@ class _InfoTile extends StatelessWidget {
               color: AppColors.white,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
-            child: Icon(icon, size: 18, color: AppColors.primaryBlue),
+            child: Icon(
+              icon,
+              size: 18,
+              color: AppColors.primaryBlue,
+            ),
           ),
           const SizedBox(width: AppSizes.sm),
           Expanded(

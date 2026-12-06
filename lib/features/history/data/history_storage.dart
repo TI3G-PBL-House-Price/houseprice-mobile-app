@@ -180,4 +180,14 @@ class HistoryStorage {
       // Data tetap tersedia di memori selama aplikasi berjalan.
     }
   }
+
+      /// Membersihkan cache riwayat dari memori tanpa menghapus data permanen.
+    static void clearMemory() {
+      records.clear();
+      _pending.clear();
+
+      _loadedAccountKey = null;
+      _loadingAccountKey = null;
+      _loading = null;
+    }
 }
