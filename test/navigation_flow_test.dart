@@ -74,8 +74,8 @@ void main() {
       expect(find.byType(BottomNavigationBar), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Estimasi'), findsOneWidget);
+      expect(find.text('Kewajaran'), findsOneWidget);
       expect(find.text('KPR'), findsOneWidget);
-      expect(find.text('Notifikasi'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
 
       // Verify public information and quick access cards accessible without login

@@ -58,11 +58,20 @@ class PushNotificationService {
         firebaseMessagingBackgroundHandler,
       );
 
-      await _initLocalNotifications();
-      await _requestPermissions();
+      try {
+        await _initLocalNotifications();
+      } catch (e) {
+        debugPrint(
+          '[PushNotificationService] Gagal inisialisasi notifikasi lokal: $e',
+        );
+      }
 
       _initialized = true;
       _setupListeners();
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_requestPermissions());
+      });
     } catch (e) {
       debugPrint('[PushNotificationService] Gagal inisialisasi FCM: $e');
     }
@@ -93,16 +102,33 @@ class PushNotificationService {
   }
 
   static Future<void> _requestPermissions() async {
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    AuthorizationStatus? status;
 
-    final androidPlugin = _localNotifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestNotificationsPermission();
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      status = settings.authorizationStatus;
+    } catch (e) {
+      debugPrint(
+        '[PushNotificationService] Gagal meminta izin Firebase Messaging: $e',
+      );
+    }
+
+    if (Platform.isAndroid && status == null) {
+      try {
+        final androidPlugin = _localNotifications
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        await androidPlugin?.requestNotificationsPermission();
+      } catch (e) {
+        debugPrint(
+          '[PushNotificationService] Gagal meminta izin notifikasi Android: $e',
+        );
+      }
+    }
   }
 
   static void _setupListeners() {

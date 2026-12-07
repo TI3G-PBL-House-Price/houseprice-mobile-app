@@ -8,11 +8,13 @@ import 'core/network/api_client.dart';
 import 'core/notifications/push_notification_service.dart';
 import 'core/session/auth_session.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'routes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
+  await ThemeController.init();
   await AuthSession.init();
   await PushNotificationService.init();
   HousePriceApp.registerUnauthorizedHandler();
@@ -63,14 +65,21 @@ class HousePriceApp extends StatelessWidget {
       registerUnauthorizedHandler();
     }
 
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'HousePrice',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      initialRoute: initialRoute ?? AppRoutes.splash,
-      routes: AppRoutes.routes,
-      onGenerateRoute: AppRoutes.onGenerateRoute,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.themeMode,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          navigatorKey: navigatorKey,
+          title: 'HousePrice',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          initialRoute: initialRoute ?? AppRoutes.splash,
+          routes: AppRoutes.routes,
+          onGenerateRoute: AppRoutes.onGenerateRoute,
+        );
+      },
     );
   }
 }

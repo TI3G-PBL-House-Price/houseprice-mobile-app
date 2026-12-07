@@ -258,7 +258,7 @@ void main() {
     );
 
     testWidgets(
-      'GAP-02 & BUG-05: Tapping Profil opens guest view, Notifikasi prompts login, and Home Cek Kewajaran card enforces auth then opens CekKewajaranPage',
+      'GAP-02 & BUG-05: Tapping Profil opens guest view, Kewajaran tab prompts login, and Home Cek Kewajaran card enforces auth then opens CekKewajaranPage',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -277,8 +277,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Masuk ke Akun Anda'), findsOneWidget);
 
-        // Guest tapping Notifikasi tab redirects to Login
-        await tester.tap(find.text('Notifikasi'));
+        // Guest tapping Kewajaran tab redirects to Login
+        await tester.tap(find.text('Kewajaran'));
         await tester.pumpAndSettle();
         expect(find.text('Selamat Datang'), findsOneWidget);
 

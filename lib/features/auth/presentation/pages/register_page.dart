@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/validators/app_validators.dart';
 import '../../../../core/widgets/gradient_button.dart';
 import '../../../../routes.dart';
@@ -58,24 +58,20 @@ class _RegisterPageState extends State<RegisterPage> {
     String? passwordErr;
     String? confirmPasswordErr;
 
-    // Validasi Nama Lengkap
     if (name.isEmpty) {
       nameErr = 'Nama lengkap tidak boleh kosong';
     } else if (name.length < 3) {
       nameErr = 'Nama lengkap minimal 3 karakter';
     }
 
-    // Validasi Kata Sandi
     if (password.isEmpty) {
       passwordErr = 'Kata sandi tidak boleh kosong';
     } else if (password.length < 8) {
       passwordErr = 'Kata sandi minimal 8 karakter';
     }
 
-    // Validasi Konfirmasi Kata Sandi
     if (confirmPassword.isEmpty) {
-      confirmPasswordErr =
-          'Konfirmasi kata sandi tidak boleh kosong';
+      confirmPasswordErr = 'Konfirmasi kata sandi tidak boleh kosong';
     } else if (confirmPassword != password) {
       confirmPasswordErr = 'Konfirmasi kata sandi tidak cocok';
     }
@@ -125,7 +121,7 @@ class _RegisterPageState extends State<RegisterPage> {
     }
 
     if (!mounted) return;
-
+    final c = context.colors;
     setState(() => _isLoading = false);
 
     if (errorMsg != null) {
@@ -133,7 +129,7 @@ class _RegisterPageState extends State<RegisterPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(errorMsg),
-          backgroundColor: AppColors.alertRed,
+          backgroundColor: c.danger,
           duration: const Duration(seconds: 3),
         ),
       );
@@ -146,7 +142,7 @@ class _RegisterPageState extends State<RegisterPage> {
         content: Text(
           'Pendaftaran berhasil! Akun $email siap digunakan untuk login.',
         ),
-        backgroundColor: AppColors.successGreen,
+        backgroundColor: c.success,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -156,24 +152,20 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: AppColors.textPrimary,
-          ),
+          icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
           onPressed: () {
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
             } else {
-              Navigator.pushReplacementNamed(
-                context,
-                AppRoutes.login,
-              );
+              Navigator.pushReplacementNamed(context, AppRoutes.login);
             }
           },
         ),
@@ -181,43 +173,38 @@ class _RegisterPageState extends State<RegisterPage> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.xl,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header
                 const AuthHeader(
                   title: 'Buat Akun Baru',
                   subtitle:
                       'Daftar sekarang untuk menyimpan riwayat estimasi dan simulasi KPR ke cloud',
                 ),
                 const SizedBox(height: AppSizes.xxl),
-
-                // Form Container
                 Container(
                   padding: const EdgeInsets.all(AppSizes.xl),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
-                    borderRadius: BorderRadius.circular(
-                      AppSizes.radiusLg,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryNavy.withValues(
-                          alpha: 0.06,
-                        ),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+                    border: Border.all(color: c.border),
+                    boxShadow: c.isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: const Color(0xFF0B192E)
+                                  .withValues(alpha: 0.05),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Field Nama Lengkap
                       AuthTextField(
+                        semanticsId: 'register_name_input',
                         label: 'Nama Lengkap',
                         hint: 'Contoh: Budi Santoso',
                         prefixIcon: Icons.person_outline_rounded,
@@ -231,9 +218,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Email
                       AuthTextField(
+                        semanticsId: 'register_email_input',
                         label: 'Alamat Email',
                         hint: 'nama@domain.com',
                         prefixIcon: Icons.email_outlined,
@@ -247,9 +233,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Nomor HP (Opsional)
                       AuthTextField(
+                        semanticsId: 'register_phone_input',
                         label: 'Nomor HP (Opsional)',
                         hint: '08xxxxxxxxxx atau +628xxxxxxxxxx',
                         prefixIcon: Icons.phone_outlined,
@@ -263,9 +248,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Kata Sandi
                       AuthTextField(
+                        semanticsId: 'register_password_input',
                         label: 'Kata Sandi',
                         hint: 'Minimal 8 karakter',
                         prefixIcon: Icons.lock_outline,
@@ -279,9 +263,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Konfirmasi Kata Sandi
                       AuthTextField(
+                        semanticsId: 'register_confirm_password_input',
                         label: 'Konfirmasi Kata Sandi',
                         hint: 'Ulangi kata sandi Anda',
                         prefixIcon: Icons.lock_outline,
@@ -290,37 +273,33 @@ class _RegisterPageState extends State<RegisterPage> {
                         errorText: _confirmPasswordError,
                         onChanged: (_) {
                           if (_confirmPasswordError != null) {
-                            setState(
-                              () => _confirmPasswordError = null,
-                            );
+                            setState(() => _confirmPasswordError = null);
                           }
                         },
                       ),
                       const SizedBox(height: AppSizes.xl),
-
-                      // Tombol Daftar CTA
                       GradientButton(
+                        semanticsId: 'register_submit_button',
                         text: _isLoading
                             ? 'Mendaftarkan...'
                             : 'Daftar Akun Baru',
                         icon: _isLoading
                             ? null
                             : Icons.person_add_alt_1_rounded,
-                        onPressed:
-                            _isLoading ? null : _handleRegister,
+                        onPressed: _isLoading ? null : _handleRegister,
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSizes.xl),
-
-                // Footer link ke Login
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Sudah punya akun? ',
-                      style: AppTypography.bodyRegular,
+                      style: AppTypography.bodyRegular.copyWith(
+                        color: c.textSecondary,
+                      ),
                     ),
                     GestureDetector(
                       onTap: () {
@@ -332,7 +311,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       child: Text(
                         'Masuk di Sini',
                         style: AppTypography.inputContent.copyWith(
-                          color: AppColors.primaryBlue,
+                          color: c.accent,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

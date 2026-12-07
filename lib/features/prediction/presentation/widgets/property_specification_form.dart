@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../../../core/widgets/section_card.dart';
 import '../../../home/data/market_service.dart';
@@ -58,7 +58,6 @@ class PropertySpecController extends ChangeNotifier {
   late final TextEditingController landAreaController;
   late final TextEditingController buildingAreaController;
 
-  // Opsi wilayah (default fallback, diperbarui via MarketService)
   List<String> kotaOptions = MarketService.defaultCities;
   Map<String, List<String>> kecamatanMap = MarketService.defaultDistrictMap;
 
@@ -208,68 +207,68 @@ void showPredictionConnectionErrorDialog({
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.wifi_off_rounded, color: AppColors.alertRed),
-          SizedBox(width: AppSizes.sm),
-          Expanded(child: Text('Koneksi Backend API')),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Gagal terhubung ke server API Machine Learning. Pastikan server aktif dan URL API sudah sesuai:',
-            style: TextStyle(fontSize: 14),
-          ),
-          const SizedBox(height: AppSizes.sm),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSizes.sm),
-            decoration: BoxDecoration(
-              color: AppColors.inputSurface,
-              borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+    builder: (ctx) {
+      final c = ctx.colors;
+      return AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.wifi_off_rounded, color: c.danger),
+            const SizedBox(width: AppSizes.sm),
+            const Expanded(child: Text('Koneksi Backend API')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Gagal terhubung ke server API Machine Learning. Pastikan server aktif dan URL API sudah sesuai:',
+              style: TextStyle(fontSize: 14, color: c.textSecondary),
             ),
-            child: SelectableText(
-              ApiConstants.baseUrl,
-              style: AppTypography.captionSmall.copyWith(
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.bold,
+            const SizedBox(height: AppSizes.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSizes.sm),
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+                border: Border.all(color: c.border),
+              ),
+              child: SelectableText(
+                ApiConstants.baseUrl,
+                style: AppTypography.captionSmall.copyWith(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.bold,
+                  color: c.textPrimary,
+                ),
               ),
             ),
+            const SizedBox(height: AppSizes.sm),
+            Text(
+              'Detail: $errorMessage',
+              style: AppTypography.captionSmall.copyWith(color: c.textHint),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
           ),
-          const SizedBox(height: AppSizes.sm),
-          Text(
-            'Detail: $errorMessage',
-            style: AppTypography.captionSmall.copyWith(color: AppColors.textHint),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              onUseOffline();
+            },
+            child: const Text('Estimasi Offline'),
           ),
         ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Tutup'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pop(ctx);
-            onUseOffline();
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryBlue,
-            foregroundColor: AppColors.white,
-          ),
-          child: const Text('Estimasi Offline'),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 
 /// Form spesifikasi properti (3 seksi): Wilayah, Tata Ruang, Dimensi Luas.
-/// Dipakai bersama oleh halaman Prediksi Harga dan Cek Kewajaran Harga.
 class PropertySpecificationFormFields extends StatelessWidget {
   const PropertySpecificationFormFields({super.key, required this.controller});
 
@@ -277,19 +276,21 @@ class PropertySpecificationFormFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Seksi 1: Wilayah & Lokasi
             SectionCard(
               icon: Icons.location_on_rounded,
               title: 'Wilayah & Lokasi',
               badge: 'DKI Jakarta',
               children: [
                 _buildDropdown(
+                  c: c,
                   label: 'Kota Administrasi',
                   hint: 'Pilih kota',
                   value: controller.safeKota,
@@ -299,6 +300,7 @@ class PropertySpecificationFormFields extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 _buildDropdown(
+                  c: c,
                   label: 'Kecamatan',
                   hint: controller.safeKota == null
                       ? 'Pilih kota terlebih dahulu'
@@ -306,19 +308,19 @@ class PropertySpecificationFormFields extends StatelessWidget {
                   value: controller.safeKecamatan,
                   items: controller.availableDistricts,
                   icon: Icons.map_rounded,
-                  onChanged:
-                      controller.safeKota != null ? controller.selectKecamatan : null,
+                  onChanged: controller.safeKota != null
+                      ? controller.selectKecamatan
+                      : null,
                 ),
               ],
             ),
-
-            // Seksi 2: Tata Ruang, Kamar & Garasi
             SectionCard(
               icon: Icons.grid_view_rounded,
               title: 'Tata Ruang & Fasilitas',
               badge: 'Spesifikasi',
               children: [
                 CustomTextField(
+                  semanticsId: 'spec_bedrooms_input',
                   label: 'Jumlah Kamar Tidur',
                   hint: 'Contoh: 3',
                   prefixIcon: Icons.bed_rounded,
@@ -327,6 +329,7 @@ class PropertySpecificationFormFields extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 CustomTextField(
+                  semanticsId: 'spec_bathrooms_input',
                   label: 'Jumlah Kamar Mandi',
                   hint: 'Contoh: 2',
                   prefixIcon: Icons.shower_rounded,
@@ -335,6 +338,7 @@ class PropertySpecificationFormFields extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSizes.md),
                 CustomTextField(
+                  semanticsId: 'spec_garage_input',
                   label: 'Kapasitas Garasi / Carport',
                   hint: 'Contoh: 1',
                   prefixIcon: Icons.directions_car_rounded,
@@ -343,31 +347,33 @@ class PropertySpecificationFormFields extends StatelessWidget {
                 ),
               ],
             ),
-
-            // Seksi 3: Dimensi Luas
             SectionCard(
               icon: Icons.square_foot_rounded,
               title: 'Dimensi Luas',
               badge: 'Metric (m\u00B2)',
               children: [
                 CustomTextField(
+                  semanticsId: 'spec_land_area_input',
                   label: 'Luas Tanah',
                   hint: 'Contoh: 140',
                   prefixIcon: Icons.crop_landscape_rounded,
                   suffixText: 'm\u00B2',
                   helperText: 'Min. 1 m\u00B2',
                   controller: controller.landAreaController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                 ),
                 const SizedBox(height: AppSizes.md),
                 CustomTextField(
+                  semanticsId: 'spec_building_area_input',
                   label: 'Luas Bangunan',
                   hint: 'Contoh: 120',
                   prefixIcon: Icons.home_rounded,
                   suffixText: 'm\u00B2',
                   helperText: 'Akumulasi seluruh lantai',
                   controller: controller.buildingAreaController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                 ),
               ],
             ),
@@ -377,8 +383,8 @@ class PropertySpecificationFormFields extends StatelessWidget {
     );
   }
 
-  /// Builder dropdown dalam container bergaya input surface.
   Widget _buildDropdown({
+    required AppColorPalette c,
     required String label,
     required String hint,
     required String? value,
@@ -392,7 +398,7 @@ class PropertySpecificationFormFields extends StatelessWidget {
         Text(
           label,
           style: AppTypography.caption.copyWith(
-            color: AppColors.textSecondary,
+            color: c.textSecondary,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -400,8 +406,9 @@ class PropertySpecificationFormFields extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSizes.md),
           decoration: BoxDecoration(
-            color: AppColors.inputSurface,
+            color: c.surfaceMuted,
             borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+            border: Border.all(color: c.border),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
@@ -409,32 +416,37 @@ class PropertySpecificationFormFields extends StatelessWidget {
               value: value,
               hint: Row(
                 children: [
-                  Icon(icon, size: AppSizes.iconMd, color: AppColors.textHint),
+                  Icon(icon, size: AppSizes.iconMd, color: c.textHint),
                   const SizedBox(width: AppSizes.sm),
-                  Text(
-                    hint,
-                    style: AppTypography.bodyRegular.copyWith(
-                      color: AppColors.textHint,
+                  Expanded(
+                    child: Text(
+                      hint,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyRegular.copyWith(
+                        color: c.textHint,
+                      ),
                     ),
                   ),
                 ],
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: AppColors.textHint,
+                color: c.textHint,
               ),
-              dropdownColor: AppColors.cardBackground,
+              dropdownColor: c.surface,
               borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              style: AppTypography.inputContent,
+              style: AppTypography.inputContent.copyWith(color: c.textPrimary),
               items: items
                   .map(
                     (item) => DropdownMenuItem(
                       value: item,
                       child: Row(
                         children: [
-                          Icon(icon, size: AppSizes.iconMd, color: AppColors.primaryBlue),
+                          Icon(icon, size: AppSizes.iconMd, color: c.accent),
                           const SizedBox(width: AppSizes.sm),
-                          Expanded(child: Text(item, overflow: TextOverflow.ellipsis)),
+                          Expanded(
+                            child: Text(item, overflow: TextOverflow.ellipsis),
+                          ),
                         ],
                       ),
                     ),

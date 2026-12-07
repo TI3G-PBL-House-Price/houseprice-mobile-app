@@ -1,7 +1,6 @@
-
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/validators/app_validators.dart';
 import '../../data/profile_service.dart';
 import '../../domain/user_profile.dart';
@@ -34,14 +33,9 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   @override
   void initState() {
     super.initState();
-
-    _nameController = TextEditingController(
-      text: widget.profile.fullName,
-    );
-
-    _phoneController = TextEditingController(
-      text: widget.profile.phoneNumber ?? '',
-    );
+    _nameController = TextEditingController(text: widget.profile.fullName);
+    _phoneController =
+        TextEditingController(text: widget.profile.phoneNumber ?? '');
   }
 
   @override
@@ -74,24 +68,20 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       final result = await ProfileService.updateProfile(
         fullName: _nameController.text,
         phoneNumber: _phoneController.text,
-        currentPassword: currentPassword.isEmpty
-            ? null
-            : currentPassword,
+        currentPassword: currentPassword.isEmpty ? null : currentPassword,
         newPassword: newPassword.isEmpty ? null : newPassword,
       );
 
       if (!mounted) return;
-
       Navigator.pop(context, result);
     } catch (e) {
       if (!mounted) return;
+      final c = context.colors;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString().replaceFirst('Exception: ', ''),
-          ),
-          backgroundColor: AppColors.alertRed,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: c.danger,
         ),
       );
     } finally {
@@ -103,6 +93,8 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return AlertDialog(
       title: const Text('Edit Profil'),
       content: SingleChildScrollView(
@@ -114,9 +106,10 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
+                style: TextStyle(color: c.textPrimary),
                 decoration: const InputDecoration(
                   labelText: 'Nama Lengkap',
-                  prefixIcon: Icon(Icons.person_outline),
+                  prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
                 validator: (value) {
                   final trimmed = value?.trim() ?? '';
@@ -133,6 +126,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
+                style: TextStyle(color: c.textPrimary),
                 decoration: const InputDecoration(
                   labelText: 'Nomor HP',
                   hintText: '08xxxxxxxxxx atau +628xxxxxxxxxx',
@@ -141,21 +135,26 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                 validator: AppValidators.validatePhone,
               ),
               const SizedBox(height: 20),
-              const Divider(),
-              const Align(
+              Divider(color: c.border),
+              const SizedBox(height: 8),
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Ganti Password',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _currentPasswordController,
                 obscureText: _obscureCurrentPassword,
+                style: TextStyle(color: c.textPrimary),
                 decoration: InputDecoration(
                   labelText: 'Password Saat Ini',
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureCurrentPassword
@@ -164,8 +163,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                     ),
                     onPressed: () {
                       setState(() {
-                        _obscureCurrentPassword =
-                            !_obscureCurrentPassword;
+                        _obscureCurrentPassword = !_obscureCurrentPassword;
                       });
                     },
                   ),
@@ -175,6 +173,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
               TextFormField(
                 controller: _newPasswordController,
                 obscureText: _obscureNewPassword,
+                style: TextStyle(color: c.textPrimary),
                 decoration: InputDecoration(
                   labelText: 'Password Baru',
                   hintText: 'Minimal 8 karakter',
@@ -216,7 +215,10 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : const Text('Simpan'),
         ),

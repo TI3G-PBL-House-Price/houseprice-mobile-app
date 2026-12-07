@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/widgets/house_price_app_bar.dart';
 import '../../../../routes.dart';
-import '../../../history/presentation/widgets/history_bottom_sheet.dart';
-import '../../data/market_service.dart';
 import '../../../notification/data/notification_service.dart';
+import '../../data/market_service.dart';
 
 /// Layar Beranda Pasar Properti (FR-MOB-01).
 /// Menampilkan ringkasan rata-rata harga, tren per kota, dan statistik pasar.
-/// Terintegrasi dengan endpoint `/api/v1/market-statistics` dari backend Flask.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.onSelectTab});
 
@@ -24,8 +23,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // ── Fallback Data ──────────────────────────────────────────────────────
-
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
   int _avgPrice = 2850000000;
@@ -44,14 +41,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-
     AuthSession.loginState.addListener(_handleAuthStateChanged);
-
     _loadLiveStatistics();
     NotificationService.refreshUnreadCount();
   }
 
-  /// Memperbarui UI ketika status autentikasi berubah.
   void _handleAuthStateChanged() {
     if (!mounted) return;
     setState(() {});
@@ -63,16 +57,13 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  /// Mengambil statistik pasar properti dari backend.
   Future<void> _loadLiveStatistics() async {
     if (AuthSession.isTestMode) return;
 
     try {
       final records = await MarketService.fetchMarketStatistics();
-
       if (!mounted || records.isEmpty) return;
 
-      // Filter data level kota.
       final cityLevelRecords = records
           .where(
             (r) =>
@@ -81,9 +72,8 @@ class _HomePageState extends State<HomePage> {
           )
           .toList();
 
-      final sourceRecords = cityLevelRecords.isNotEmpty
-          ? cityLevelRecords
-          : records;
+      final sourceRecords =
+          cityLevelRecords.isNotEmpty ? cityLevelRecords : records;
 
       final List<Map<String, dynamic>> parsed = [];
 
@@ -97,11 +87,8 @@ class _HomePageState extends State<HomePage> {
 
       for (final item in sourceRecords) {
         final cityName = item['city']?.toString().trim() ?? '';
-
         final avg = (item['avg_price'] as num?)?.toDouble() ?? 0.0;
-
         final avgSqm = (item['avg_price_per_sqm'] as num?)?.toDouble() ?? 0.0;
-
         final totalProps = (item['total_properties'] as num?)?.toInt() ?? 0;
 
         if (cityName.isNotEmpty && avg > 0) {
@@ -129,23 +116,20 @@ class _HomePageState extends State<HomePage> {
       final overallAvgPrice = totalPropertiesSum > 0
           ? (weightedPriceSum / totalPropertiesSum).round()
           : (simpleCount > 0
-                ? (simplePriceSum / simpleCount).round()
-                : _avgPrice);
+              ? (simplePriceSum / simpleCount).round()
+              : _avgPrice);
 
       final overallAvgSqm = totalPropertiesSum > 0
           ? (weightedPerSqmSum / totalPropertiesSum).round()
           : (simpleCount > 0 && simplePerSqmSum > 0
-                ? (simplePerSqmSum / simpleCount).round()
-                : _avgPricePerM2);
+              ? (simplePerSqmSum / simpleCount).round()
+              : _avgPricePerM2);
 
-      // Hitung deviasi persentase tiap kota terhadap rata-rata keseluruhan.
       final List<Map<String, dynamic>> updated = parsed.map((item) {
         final avg = item['avg'] as int;
-
         final diffPct = overallAvgPrice > 0
             ? ((avg - overallAvgPrice) / overallAvgPrice) * 100.0
             : 0.0;
-
         return {...item, 'change': diffPct};
       }).toList();
 
@@ -154,11 +138,9 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _cityStats = updated;
         _avgPrice = overallAvgPrice;
-
         if (overallAvgSqm > 0) {
           _avgPricePerM2 = overallAvgSqm;
         }
-
         _isLiveData = true;
       });
     } catch (_) {
@@ -166,219 +148,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Format harga ke dalam satuan miliar atau juta.
   String _formatBillions(int value) {
     final billions = value / 1000000000;
-
     if (billions >= 1) {
       return 'Rp ${billions.toStringAsFixed(2).replaceAll('.', ',')} M';
     }
-
     final millions = value / 1000000;
-
     return 'Rp ${_currencyFormat.format(millions.round())} Jt';
   }
 
-  /// Format harga per meter persegi.
   String _formatPerSqm(int value) {
     final millions = value / 1000000;
-
     return 'Rp ${millions.toStringAsFixed(1).replaceAll('.', ',')} Jt / m²';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSizes.xs + 2),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-              ),
-              child: const Icon(
-                Icons.house_rounded,
-                size: 20,
-                color: AppColors.white,
-              ),
-            ),
-            const SizedBox(width: AppSizes.sm),
-            Text('HousePrice', style: AppTypography.sectionHeader),
-          ],
-        ),
-        centerTitle: false,
-        actions: [
-          // ── Tombol Riwayat ──────────────────────────────────────────
-          IconButton(
-            icon: const Icon(
-              Icons.history_rounded,
-              color: AppColors.textSecondary,
-            ),
-            tooltip: 'Riwayat',
-            onPressed: () {
-              HistoryBottomSheet.show(context);
-            },
-          ),
-
-          // ── Tombol Autentikasi dan Notifikasi ───────────────────────
-          ValueListenableBuilder<bool>(
-            valueListenable: AuthSession.loginState,
-            builder: (context, isLoggedIn, child) {
-              if (!isLoggedIn) {
-                return TextButton.icon(
-                  icon: const Icon(
-                    Icons.login_rounded,
-                    size: 18,
-                    color: AppColors.primaryBlue,
-                  ),
-                  label: Text(
-                    'Masuk',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.primaryBlue,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.pushNamed(context, AppRoutes.login);
-                  },
-                );
-              }
-
-              return ValueListenableBuilder<int>(
-                valueListenable: NotificationService.unreadCountNotifier,
-                builder: (context, unreadCount, _) {
-                  return Stack(
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.notifications_outlined,
-                          color: AppColors.textSecondary,
-                        ),
-                        tooltip: 'Notifikasi',
-                        onPressed: () {
-                          if (widget.onSelectTab != null) {
-                            widget.onSelectTab!(3);
-                            return;
-                          }
-
-                          Navigator.pushNamed(context, AppRoutes.notification)
-                              .then((_) {
-                            if (mounted) {
-                              NotificationService.refreshUnreadCount();
-                            }
-                          });
-                        },
-                      ),
-                      if (unreadCount > 0)
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                            constraints: const BoxConstraints(
-                              minWidth: 18,
-                              minHeight: 18,
-                            ),
-                            child: Text(
-                              unreadCount > 99 ? '99+' : '$unreadCount',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-        ],
-      ),
-
-      // ── Body ─────────────────────────────────────────────────────────
-      body: RefreshIndicator(
-        onRefresh: _loadLiveStatistics,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSizes.base),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Hero Card: Rata-Rata Harga DKI Jakarta.
-              _buildHeroCard(),
-
-              const SizedBox(height: AppSizes.lg),
-
-              // Akses Cepat: Prediksi Harga & Cek Kewajaran Harga.
-              Text('Akses Cepat', style: AppTypography.sectionHeader),
-              const SizedBox(height: AppSizes.sm),
-              _buildQuickAccessSection(),
-
-              const SizedBox(height: AppSizes.lg),
-
-              // Section: Statistik Per Wilayah.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Statistik Wilayah', style: AppTypography.sectionHeader),
-                  if (_isLiveData)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.successGreenBg,
-                        borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-                      ),
-                      child: Text(
-                        'Live API',
-                        style: AppTypography.captionSmall.copyWith(
-                          color: AppColors.successGreen,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-
-              const SizedBox(height: AppSizes.xs),
-
-              Text(
-                'Rata-rata harga per kota administrasi',
-                style: AppTypography.bodySmall,
-              ),
-
-              const SizedBox(height: AppSizes.md),
-
-              // Bar Chart.
-              _buildBarChart(),
-
-              const SizedBox(height: AppSizes.lg),
-
-              // Daftar Kota.
-              ..._cityStats.map(_buildCityTile),
-
-              const SizedBox(height: AppSizes.xxl),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _openCekKewajaran() {
+    if (widget.onSelectTab != null) {
+      widget.onSelectTab!(2);
+      return;
+    }
+
     if (!AuthSession.isLoggedIn) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
@@ -387,7 +176,6 @@ class _HomePageState extends State<HomePage> {
             content: Text(
               'Silakan masuk terlebih dahulu untuk mengakses fitur Cek Kewajaran Harga.',
             ),
-            backgroundColor: AppColors.primaryNavy,
             duration: Duration(seconds: 2),
           ),
         );
@@ -403,16 +191,92 @@ class _HomePageState extends State<HomePage> {
     Navigator.pushNamed(context, AppRoutes.cekKewajaran);
   }
 
-  Widget _buildQuickAccessSection() {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    return Scaffold(
+      backgroundColor: c.canvas,
+      appBar: const HousePriceAppBar(title: 'HousePrice'),
+      body: RefreshIndicator(
+        onRefresh: _loadLiveStatistics,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSizes.base),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeroCard(c),
+              const SizedBox(height: AppSizes.lg),
+              Text(
+                'Akses Cepat',
+                style: AppTypography.sectionHeader.copyWith(
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSizes.sm),
+              _buildQuickAccessSection(c),
+              const SizedBox(height: AppSizes.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Statistik Wilayah',
+                    style: AppTypography.sectionHeader.copyWith(
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  if (_isLiveData)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.sm,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.successBg,
+                        borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+                        border: Border.all(
+                          color: c.success.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        'Live API',
+                        style: AppTypography.captionSmall.copyWith(
+                          color: c.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSizes.xs),
+              Text(
+                'Rata-rata harga per kota administrasi',
+                style: AppTypography.bodySmall.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(height: AppSizes.md),
+              _buildBarChart(c),
+              const SizedBox(height: AppSizes.lg),
+              ..._cityStats.map((stat) => _buildCityTile(c, stat)),
+              const SizedBox(height: AppSizes.xxl),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAccessSection(AppColorPalette c) {
     return Row(
       children: [
         Expanded(
           child: _buildQuickAccessCard(
-            icon: Icons.auto_awesome_rounded,
+            c: c,
+            icon: Icons.analytics_rounded,
             title: 'Prediksi Harga',
             subtitle: 'Taksir nilai pasar ML',
-            color: AppColors.primaryBlue,
-            bgColor: AppColors.infoBlueBg,
+            color: c.accent,
+            bgColor: c.accentBg,
             onTap: () {
               if (widget.onSelectTab != null) {
                 widget.onSelectTab!(1);
@@ -425,11 +289,12 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(width: AppSizes.md),
         Expanded(
           child: _buildQuickAccessCard(
+            c: c,
             icon: Icons.price_check_rounded,
             title: 'Cek Kewajaran',
             subtitle: 'Bandingkan penawaran',
-            color: AppColors.successGreen,
-            bgColor: AppColors.successGreenBg,
+            color: c.success,
+            bgColor: c.successBg,
             onTap: _openCekKewajaran,
           ),
         ),
@@ -438,6 +303,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildQuickAccessCard({
+    required AppColorPalette c,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -446,7 +312,7 @@ class _HomePageState extends State<HomePage> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: AppColors.cardBackground,
+      color: c.surface,
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(
         onTap: onTap,
@@ -455,30 +321,35 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.all(AppSizes.base),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryNavy.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: Border.all(color: c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(AppSizes.sm),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-                ),
-                child: Icon(icon, size: AppSizes.iconMd, color: color),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSizes.sm),
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+                    ),
+                    child: Icon(icon, size: AppSizes.iconMd, color: color),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: c.textHint,
+                  ),
+                ],
               ),
               const SizedBox(height: AppSizes.md),
               Text(
                 title,
                 style: AppTypography.inputContent.copyWith(
                   fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -487,7 +358,7 @@ class _HomePageState extends State<HomePage> {
               Text(
                 subtitle,
                 style: AppTypography.captionSmall.copyWith(
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -500,70 +371,85 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Kartu hero besar menampilkan rata-rata harga DKI Jakarta.
-  Widget _buildHeroCard() {
+  Widget _buildHeroCard(AppColorPalette c) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSizes.xl),
       decoration: BoxDecoration(
-        color: AppColors.primaryNavy,
+        gradient: LinearGradient(
+          colors: [c.heroStart, c.heroEnd],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        boxShadow: c.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0B192E).withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.location_city_rounded,
-                size: 18,
-                color: AppColors.white.withValues(alpha: 0.7),
-              ),
-              const SizedBox(width: AppSizes.xs),
-              Text(
-                'DKI Jakarta',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.white.withValues(alpha: 0.7),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.sm,
+              vertical: 4,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.location_city_rounded,
+                  size: 14,
+                  color: Colors.white.withValues(alpha: 0.85),
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSizes.xs),
+                Text(
+                  'DKI Jakarta',
+                  style: AppTypography.captionSmall.copyWith(
+                    color: Colors.white.withValues(alpha: 0.90),
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
           ),
-
           const SizedBox(height: AppSizes.md),
-
           Text(
             'Rata-Rata Harga Pasar',
             style: AppTypography.bodyRegular.copyWith(
-              color: AppColors.white.withValues(alpha: 0.8),
+              color: Colors.white.withValues(alpha: 0.80),
             ),
           ),
-
           const SizedBox(height: AppSizes.xs),
-
           Text(
             _formatBillions(_avgPrice),
             style: AppTypography.displayNominal.copyWith(
-              color: AppColors.white,
+              color: Colors.white,
             ),
           ),
-
           const SizedBox(height: AppSizes.base),
-
-          // Average price per m².
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.md,
               vertical: AppSizes.sm,
             ),
             decoration: BoxDecoration(
-              color: AppColors.white.withValues(alpha: 0.12),
+              color: Colors.white.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -571,14 +457,15 @@ class _HomePageState extends State<HomePage> {
                 Icon(
                   Icons.straighten_rounded,
                   size: 16,
-                  color: AppColors.white.withValues(alpha: 0.7),
+                  color: Colors.white.withValues(alpha: 0.78),
                 ),
                 const SizedBox(width: AppSizes.xs),
                 Text(
                   _formatPerSqm(_avgPricePerM2),
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.white,
+                    color: Colors.white,
                     fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -590,7 +477,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Diagram batang sederhana rata-rata harga per kota.
-  Widget _buildBarChart() {
+  Widget _buildBarChart(AppColorPalette c) {
     if (_cityStats.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -602,27 +489,23 @@ class _HomePageState extends State<HomePage> {
     return Container(
       padding: const EdgeInsets.all(AppSizes.base),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: c.border),
       ),
       child: Column(
-        children: _cityStats.map((stat) {
-          final fraction = maxVal > 0 ? (stat['avg'] as int) / maxVal : 0.0;
-
+        children: _cityStats.asMap().entries.map((entry) {
+          final isLast = entry.key == _cityStats.length - 1;
+          final stat = entry.value;
+          final avg = stat['avg'] as int;
+          final fraction = maxVal > 0 ? avg / maxVal : 0.0;
           final cityName = (stat['city'] as String).replaceAll(
             'Jakarta ',
             'Jak. ',
           );
 
           return Padding(
-            padding: const EdgeInsets.only(bottom: AppSizes.md),
+            padding: EdgeInsets.only(bottom: isLast ? 0 : AppSizes.md),
             child: Row(
               children: [
                 SizedBox(
@@ -630,26 +513,38 @@ class _HomePageState extends State<HomePage> {
                   child: Text(
                     cityName,
                     style: AppTypography.captionSmall.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w600,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-
                 const SizedBox(width: AppSizes.sm),
-
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: fraction.clamp(0.0, 1.0),
-                      minHeight: 14,
-                      backgroundColor: AppColors.inputSurface,
+                      minHeight: 12,
+                      backgroundColor: c.surfaceMuted,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primaryBlue.withValues(
-                          alpha: 0.15 + fraction.clamp(0.0, 1.0) * 0.85,
+                        c.accent.withValues(
+                          alpha: 0.35 + fraction.clamp(0.0, 1.0) * 0.65,
                         ),
                       ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSizes.sm),
+                SizedBox(
+                  width: 72,
+                  child: Text(
+                    _formatBillions(avg),
+                    textAlign: TextAlign.right,
+                    style: AppTypography.captionSmall.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -662,7 +557,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Tile daftar kota dengan harga rata-rata dan persentase deviasi.
-  Widget _buildCityTile(Map<String, dynamic> stat) {
+  Widget _buildCityTile(AppColorPalette c, Map<String, dynamic> stat) {
     final avg = stat['avg'] as int;
     final change = _avgPrice > 0
         ? ((avg - _avgPrice) / _avgPrice) * 100.0
@@ -675,57 +570,53 @@ class _HomePageState extends State<HomePage> {
       margin: const EdgeInsets.only(bottom: AppSizes.sm),
       padding: const EdgeInsets.all(AppSizes.base),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
-          // City icon.
           Container(
             padding: const EdgeInsets.all(AppSizes.sm),
             decoration: BoxDecoration(
-              color: AppColors.infoBlueBg,
+              color: c.accentBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.apartment_rounded,
               size: 22,
-              color: AppColors.primaryBlue,
+              color: c.accent,
             ),
           ),
-
           const SizedBox(width: AppSizes.md),
-
-          // City name and average price.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(stat['city'] as String, style: AppTypography.inputContent),
+                Text(
+                  stat['city'] as String,
+                  style: AppTypography.inputContent.copyWith(
+                    color: c.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   _formatBillions(avg),
-                  style: AppTypography.bodySmall,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: c.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
           ),
-
-          // Change badge.
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.sm,
               vertical: AppSizes.xs,
             ),
             decoration: BoxDecoration(
-              color: AppColors.infoBlueBg,
+              color: c.accentBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
             child: Column(
@@ -735,14 +626,15 @@ class _HomePageState extends State<HomePage> {
                 Text(
                   changeText,
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.primaryBlue,
+                    color: c.accent,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   'vs rata-rata DKI',
                   style: AppTypography.captionSmall.copyWith(
-                    color: AppColors.textSecondary,
+                    color: c.textSecondary,
                   ),
                 ),
               ],

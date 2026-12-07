@@ -53,7 +53,7 @@ class AppRoutes {
     profile: (_) => const ProfilePage(),
     predictForm: (_) => const PredictFormPage(),
     predictResult: (_) => const ResultPage(),
-    cekKewajaran: (_) => const CekKewajaranPage(),
+    cekKewajaran: (_) => const CekKewajaranPage(showBackButton: true),
     kprForm: (_) => const KprFormPage(),
     kprResult: (_) => const KprResultPage(),
   };

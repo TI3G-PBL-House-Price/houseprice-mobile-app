@@ -1,11 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../routes.dart';
 import '../../../prediction/data/prediction_service.dart';
 import '../../data/history_record.dart';
@@ -25,19 +24,15 @@ class HistoryBottomSheet extends StatefulWidget {
         'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
         'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
       ];
-
       final month = months[date.month - 1];
       final hour = date.hour.toString().padLeft(2, '0');
       final minute = date.minute.toString().padLeft(2, '0');
-
       return '${date.day} $month ${date.year}, $hour:$minute';
     }
   }
 
-  /// Memuat riwayat akun aktif.
   static Future<void> load() => HistoryStorage.load();
 
-  /// Menambahkan kalkulasi ke riwayat.
   static Future<void> addRecord({
     required String type,
     required String location,
@@ -68,10 +63,8 @@ class HistoryBottomSheet extends StatefulWidget {
     );
   }
 
-  /// Menghapus riwayat akun aktif (untuk testing).
   static Future<void> resetHistory() => HistoryStorage.reset();
 
-  /// Menampilkan bottom sheet dengan proteksi autentikasi.
   static void show(BuildContext context) {
     if (!AuthSession.isLoggedIn) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
@@ -80,7 +73,6 @@ class HistoryBottomSheet extends StatefulWidget {
           content: Text(
             'Silakan masuk terlebih dahulu untuk melihat riwayat kalkulasi.',
           ),
-          backgroundColor: AppColors.primaryNavy,
           duration: Duration(seconds: 2),
         ),
       );
@@ -112,13 +104,8 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
 
   Future<void> _initializeHistory() async {
     await HistoryStorage.load();
-
     if (!mounted) return;
-
-    setState(() {
-      _isLoading = false;
-    });
-
+    setState(() => _isLoading = false);
     await _syncCloudHistory();
   }
 
@@ -133,10 +120,7 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
     try {
       final remoteItems =
           await PredictionService.tryFetchPredictionHistory(limit: 20);
-
-      if (!mounted || !AuthSession.isLoggedIn || remoteItems == null) {
-        return;
-      }
+      if (!mounted || !AuthSession.isLoggedIn || remoteItems == null) return;
 
       final cloudRecords = <HistoryRecord>[];
 
@@ -172,36 +156,31 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
       }
 
       await HistoryStorage.replacePredictionRecords(cloudRecords);
-
-      if (mounted) {
-        setState(() {});
-      }
-    } catch (_) {
-      // Riwayat lokal tetap dapat digunakan jika sinkronisasi gagal.
-    }
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   Future<void> _removeRecord(HistoryRecord record) async {
     await HistoryStorage.remove(record);
-
     if (!mounted) return;
-
     setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final records = HistoryStorage.records;
 
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.70,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.vertical(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppSizes.radiusXl),
         ),
+        border: Border(top: BorderSide(color: c.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -211,27 +190,24 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.textHint.withValues(alpha: 0.30),
+              color: c.textHint.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
           ),
-
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.base,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSizes.base),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(AppSizes.sm),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                    color: c.accentBg,
                     borderRadius: BorderRadius.circular(AppSizes.radiusSm),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.history_rounded,
                     size: AppSizes.iconMd,
-                    color: AppColors.primaryBlue,
+                    color: c.accent,
                   ),
                 ),
                 const SizedBox(width: AppSizes.md),
@@ -241,28 +217,27 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                     children: [
                       Text(
                         'Riwayat Kalkulasi',
-                        style: AppTypography.sectionHeader,
+                        style: AppTypography.sectionHeader.copyWith(
+                          color: c.textPrimary,
+                        ),
                       ),
                       Text(
                         '${records.length} catatan tersimpan',
-                        style: AppTypography.captionSmall,
+                        style: AppTypography.captionSmall.copyWith(
+                          color: c.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textHint,
-                  ),
+                  icon: Icon(Icons.close_rounded, color: c.textHint),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-
-          const Divider(height: AppSizes.base),
-
+          Divider(height: AppSizes.base, color: c.border),
           Flexible(
             child: _isLoading
                 ? const Center(
@@ -281,22 +256,23 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                               Icon(
                                 Icons.history_toggle_off_rounded,
                                 size: 48,
-                                color: AppColors.textHint.withValues(
-                                  alpha: 0.50,
-                                ),
+                                color: c.textHint.withValues(alpha: 0.55),
                               ),
                               const SizedBox(height: AppSizes.md),
                               Text(
                                 'Belum ada riwayat',
                                 style: AppTypography.bodyRegular.copyWith(
-                                  color: AppColors.textHint,
+                                  color: c.textSecondary,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const SizedBox(height: AppSizes.xs),
                               Text(
                                 'Lakukan estimasi harga atau simulasi KPR untuk melihat riwayat',
                                 textAlign: TextAlign.center,
-                                style: AppTypography.captionSmall,
+                                style: AppTypography.captionSmall.copyWith(
+                                  color: c.textHint,
+                                ),
                               ),
                             ],
                           ),
@@ -322,18 +298,18 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                                 right: AppSizes.base,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.alertRed,
+                                color: c.danger,
                                 borderRadius: BorderRadius.circular(
                                   AppSizes.radiusMd,
                                 ),
                               ),
                               child: const Icon(
                                 Icons.delete_rounded,
-                                color: AppColors.white,
+                                color: Colors.white,
                               ),
                             ),
                             onDismissed: (_) => _removeRecord(record),
-                            child: _buildHistoryTile(record),
+                            child: _buildHistoryTile(c, record),
                           );
                         },
                       ),
@@ -351,39 +327,34 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
         v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
 
     if (item.surfaceArea != null && item.surfaceArea! > 0) {
-      parts.add('LT ${fmtArea(item.surfaceArea!)} m\u00B2');
+      parts.add('LT ${fmtArea(item.surfaceArea!)} m²');
     }
     if (item.buildingArea != null && item.buildingArea! > 0) {
-      parts.add('LB ${fmtArea(item.buildingArea!)} m\u00B2');
+      parts.add('LB ${fmtArea(item.buildingArea!)} m²');
     }
-    if (item.bed != null) {
-      parts.add('${item.bed} KT');
-    }
-    if (item.bath != null) {
-      parts.add('${item.bath} KM');
-    }
+    if (item.bed != null) parts.add('${item.bed} KT');
+    if (item.bath != null) parts.add('${item.bath} KM');
     if (parts.isEmpty) return null;
-    return parts.join(' \u00B7 ');
+    return parts.join(' · ');
   }
 
-  Widget _buildHistoryTile(HistoryRecord item) {
+  Widget _buildHistoryTile(AppColorPalette c, HistoryRecord item) {
     final isPrediction = item.isPrediction;
     final specsSummary = _formatSpecs(item);
 
     return Container(
       padding: const EdgeInsets.all(AppSizes.md),
       decoration: BoxDecoration(
-        color: AppColors.inputSurface,
+        color: c.surfaceMuted,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(AppSizes.sm),
             decoration: BoxDecoration(
-              color: isPrediction
-                  ? AppColors.primaryBlue.withValues(alpha: 0.10)
-                  : AppColors.successGreen.withValues(alpha: 0.10),
+              color: isPrediction ? c.accentBg : c.successBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
             child: Icon(
@@ -391,13 +362,10 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                   ? Icons.home_rounded
                   : Icons.account_balance_rounded,
               size: AppSizes.iconSm,
-              color: isPrediction
-                  ? AppColors.primaryBlue
-                  : AppColors.successGreen,
+              color: isPrediction ? c.accent : c.success,
             ),
           ),
           const SizedBox(width: AppSizes.md),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,7 +374,7 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                   item.location,
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: c.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -416,7 +384,7 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                   Text(
                     specsSummary,
                     style: AppTypography.captionSmall.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -425,12 +393,12 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                 const SizedBox(height: AppSizes.xs / 2),
                 Text(
                   HistoryBottomSheet._formatDate(item.date),
-                  style: AppTypography.captionSmall,
+                  style: AppTypography.captionSmall.copyWith(color: c.textHint),
                 ),
               ],
             ),
           ),
-
+          const SizedBox(width: AppSizes.sm),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -440,21 +408,15 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                     : 'Rp ${HistoryBottomSheet._currencyFormat.format(item.result)} / bln',
                 style: AppTypography.caption.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: isPrediction
-                      ? AppColors.primaryNavy
-                      : AppColors.primaryBlue,
+                  color: c.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: AppSizes.xs / 2),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isPrediction
-                      ? AppColors.infoBlueBg
-                      : AppColors.successGreenBg,
+                  color: isPrediction ? c.accentBg : c.successBg,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -462,9 +424,7 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                   style: AppTypography.captionSmall.copyWith(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: isPrediction
-                        ? AppColors.primaryBlue
-                        : AppColors.successGreen,
+                    color: isPrediction ? c.accent : c.success,
                   ),
                 ),
               ),

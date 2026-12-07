@@ -1,13 +1,13 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/widgets/house_price_logo.dart';
 import '../../../../routes.dart';
 
 /// Layar Pembuka / Splash Screen.
@@ -38,7 +38,6 @@ class _SplashPageState extends State<SplashPage> {
     });
   }
 
-  /// Memeriksa session login dan status onboarding.
   Future<void> _checkSessionAndNavigate() async {
     if (!mounted || _isNavigating) return;
 
@@ -47,7 +46,6 @@ class _SplashPageState extends State<SplashPage> {
     String destination;
 
     try {
-      // Pastikan session tersimpan sudah dimuat.
       await AuthSession.init();
 
       if (AuthSession.token != null &&
@@ -59,29 +57,20 @@ class _SplashPageState extends State<SplashPage> {
           destination = AppRoutes.main;
         } else {
           final prefs = await SharedPreferences.getInstance();
-          final hasSeenOnboarding =
-              prefs.getBool(_onboardingKey) ?? false;
-
-          destination = hasSeenOnboarding
-              ? AppRoutes.main
-              : AppRoutes.onboarding;
+          final hasSeenOnboarding = prefs.getBool(_onboardingKey) ?? false;
+          destination =
+              hasSeenOnboarding ? AppRoutes.main : AppRoutes.onboarding;
         }
       } else {
         final prefs = await SharedPreferences.getInstance();
-        final hasSeenOnboarding =
-            prefs.getBool(_onboardingKey) ?? false;
-
-        destination = hasSeenOnboarding
-            ? AppRoutes.main
-            : AppRoutes.onboarding;
+        final hasSeenOnboarding = prefs.getBool(_onboardingKey) ?? false;
+        destination = hasSeenOnboarding ? AppRoutes.main : AppRoutes.onboarding;
       }
     } catch (_) {
-      // Jika pemeriksaan gagal, arahkan ke halaman utama publik.
       destination = AppRoutes.main;
     }
 
     if (!mounted) return;
-
     Navigator.pushReplacementNamed(context, destination);
   }
 
@@ -93,8 +82,10 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       body: SafeArea(
         child: Stack(
           children: [
@@ -102,52 +93,26 @@ class _SplashPageState extends State<SplashPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryBlue.withValues(
-                            alpha: 0.35,
-                          ),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.house_rounded,
-                        size: 64,
-                        color: AppColors.white,
-                      ),
-                    ),
-                  ),
+                  const HousePriceLogo(size: 104),
                   const SizedBox(height: AppSizes.xl),
-
                   Text(
                     'HousePrice',
                     style: AppTypography.displayNominal.copyWith(
-                      color: AppColors.primaryNavy,
+                      color: c.textPrimary,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: AppSizes.xs),
-
                   Text(
                     'Solusi Cerdas Valuasi Properti',
                     style: AppTypography.bodyRegular.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-
             Positioned(
               left: 0,
               right: 0,
@@ -155,21 +120,19 @@ class _SplashPageState extends State<SplashPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 24,
                     height: 24,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primaryBlue,
-                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                     ),
                   ),
                   const SizedBox(height: AppSizes.md),
                   Text(
                     'Memuat sistem...',
                     style: AppTypography.captionSmall.copyWith(
-                      color: AppColors.textHint,
+                      color: c.textHint,
                     ),
                   ),
                 ],

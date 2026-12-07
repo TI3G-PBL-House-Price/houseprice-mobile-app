@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
 import '../constants/app_typography.dart';
+import '../theme/app_color_palette.dart';
 
 /// Kartu seksi form dengan header ikon, judul, dan badge kanan atas.
 /// Referensi: design-system.md § 3A – Struktur Kartu Form Input
@@ -22,37 +23,46 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Container(
       margin: const EdgeInsets.only(bottom: AppSizes.base),
       padding: const EdgeInsets.all(AppSizes.base),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: c.border),
+        boxShadow: c.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.primaryNavy.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(AppSizes.sm),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                  color: c.accentBg,
                   borderRadius: BorderRadius.circular(AppSizes.radiusSm),
                 ),
-                child: Icon(icon, size: AppSizes.iconMd, color: AppColors.primaryBlue),
+                child: Icon(icon, size: AppSizes.iconMd, color: c.accent),
               ),
               const SizedBox(width: AppSizes.md),
               Expanded(
-                child: Text(title, style: AppTypography.sectionHeader),
+                child: Text(
+                  title,
+                  style: AppTypography.sectionHeader.copyWith(
+                    color: c.textPrimary,
+                  ),
+                ),
               ),
               if (badge != null)
                 Container(
@@ -61,13 +71,13 @@ class SectionCard extends StatelessWidget {
                     vertical: AppSizes.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.infoBlueBg,
+                    color: c.accentBg,
                     borderRadius: BorderRadius.circular(AppSizes.radiusSm),
                   ),
                   child: Text(
                     badge!,
                     style: AppTypography.captionSmall.copyWith(
-                      color: AppColors.primaryBlue,
+                      color: c.accent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -75,8 +85,6 @@ class SectionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSizes.base),
-
-          // Content
           ...children,
         ],
       ),

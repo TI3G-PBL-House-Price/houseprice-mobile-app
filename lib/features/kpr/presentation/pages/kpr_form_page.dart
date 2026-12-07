@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/widgets/gradient_button.dart';
+import '../../../../core/widgets/house_price_app_bar.dart';
 import '../../../../core/widgets/section_card.dart';
 import '../../../history/presentation/widgets/history_bottom_sheet.dart';
 import '../../business_logic/kpr_calculator.dart';
@@ -13,7 +13,6 @@ import 'kpr_result_page.dart';
 
 /// Layar Form Kalkulator KPR (FR-MOB-05).
 /// Referensi: design-system.md § 3B – Struktur Kartu Form Kalkulator KPR
-/// Logika kalkulasi ada di business_logic/kpr_calculator.dart
 /// Tanggung jawab: Naufal Abid Aurizky
 class KprFormPage extends StatefulWidget {
   const KprFormPage({super.key});
@@ -45,7 +44,6 @@ class _KprFormPageState extends State<KprFormPage> {
     super.dispose();
   }
 
-  /// Proses kalkulasi — logika ada di business_logic/kpr_calculator.dart
   Future<void> _hitung() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -93,12 +91,11 @@ class _KprFormPageState extends State<KprFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text('Simulasi KPR', style: AppTypography.sectionHeader),
-        centerTitle: true,
-      ),
+      backgroundColor: c.canvas,
+      appBar: const HousePriceAppBar(title: 'Simulasi KPR'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSizes.base),
         child: Form(
@@ -106,29 +103,28 @@ class _KprFormPageState extends State<KprFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
               Text(
                 'Kalkulator KPR',
-                style: AppTypography.headlineBold,
+                style: AppTypography.headlineBold.copyWith(
+                  color: c.textPrimary,
+                ),
               ),
               const SizedBox(height: AppSizes.xs),
               Text(
                 'Simulasikan cicilan kredit pemilikan rumah dengan metode bunga anuitas',
-                style: AppTypography.bodySmall,
+                style: AppTypography.bodySmall.copyWith(color: c.textSecondary),
               ),
               const SizedBox(height: AppSizes.lg),
-
-              // Pemilih Periode (Bulanan / Tahunan)
-              _buildPeriodSelector(),
+              _buildPeriodSelector(c),
               const SizedBox(height: AppSizes.lg),
-
-              // Input Finansial
               SectionCard(
                 icon: Icons.account_balance_rounded,
                 title: 'Data Finansial',
                 badge: 'Rupiah',
                 children: [
                   _buildField(
+                    semanticsId: 'kpr_property_price_input',
+                    c: c,
                     controller: _hargaCtrl,
                     label: 'Nilai Properti / Harga Rumah',
                     hint: 'Contoh: 2.500.000.000',
@@ -138,6 +134,8 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                   const SizedBox(height: AppSizes.md),
                   _buildField(
+                    semanticsId: 'kpr_dp_input',
+                    c: c,
                     controller: _dpCtrl,
                     label: 'Uang Muka / DP (Rupiah)',
                     hint: 'Contoh: 500.000.000 (20%)',
@@ -154,6 +152,8 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                   const SizedBox(height: AppSizes.md),
                   _buildField(
+                    semanticsId: 'kpr_interest_input',
+                    c: c,
                     controller: _bungaCtrl,
                     label: 'Suku Bunga Tetap per Tahun (%)',
                     hint: 'Contoh: 6.5',
@@ -165,6 +165,8 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                   const SizedBox(height: AppSizes.md),
                   _buildField(
+                    semanticsId: 'kpr_tenor_input',
+                    c: c,
                     controller: _tenorCtrl,
                     label: 'Tenor Pinjaman (Tahun)',
                     hint: 'Contoh: 20',
@@ -175,14 +177,14 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                 ],
               ),
-
-              // Profil Pendapatan
               SectionCard(
                 icon: Icons.wallet_rounded,
                 title: 'Profil Pendapatan & Beban',
                 badge: 'Evaluasi DSR',
                 children: [
                   _buildField(
+                    semanticsId: 'kpr_income_input',
+                    c: c,
                     controller: _pendapatanCtrl,
                     label: 'Total Pendapatan Bersih Bulanan',
                     hint: 'Contoh: 25.000.000',
@@ -194,6 +196,8 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                   const SizedBox(height: AppSizes.md),
                   _buildField(
+                    semanticsId: 'kpr_other_installments_input',
+                    c: c,
                     controller: _cicilanLainCtrl,
                     label: 'Total Cicilan Lain yang Sedang Berjalan',
                     hint: 'Contoh: 0',
@@ -205,13 +209,10 @@ class _KprFormPageState extends State<KprFormPage> {
                   ),
                 ],
               ),
-
-              // Kotak Informasi DSR
-              _buildDsrInfoBox(),
+              _buildDsrInfoBox(c),
               const SizedBox(height: AppSizes.lg),
-
-              // Tombol CTA
               GradientButton(
+                semanticsId: 'kpr_submit_button',
                 text: 'Hitung Simulasi KPR',
                 icon: Icons.calculate_rounded,
                 onPressed: _hitung,
@@ -232,7 +233,7 @@ class _KprFormPageState extends State<KprFormPage> {
                   child: Text(
                     'Atur Ulang Form',
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                   ),
                 ),
@@ -245,8 +246,9 @@ class _KprFormPageState extends State<KprFormPage> {
     );
   }
 
-  /// Widget input field yang dapat dikonfigurasi
   Widget _buildField({
+    String? semanticsId,
+    required AppColorPalette c,
     required TextEditingController controller,
     required String label,
     required String hint,
@@ -257,47 +259,50 @@ class _KprFormPageState extends State<KprFormPage> {
     bool useThousandFormatter = false,
     String? Function(String?)? validator,
   }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType ?? TextInputType.number,
-      inputFormatters: useThousandFormatter
-          ? [ThousandsSeparatorInputFormatter()]
-          : null,
-      style: AppTypography.inputContent,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: Icon(
-          prefixIcon,
-          color: AppColors.textHint,
-          size: AppSizes.iconSm,
+    return Semantics(
+      identifier: semanticsId,
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType ?? TextInputType.number,
+        inputFormatters: useThousandFormatter
+            ? [ThousandsSeparatorInputFormatter()]
+            : null,
+        style: AppTypography.inputContent.copyWith(color: c.textPrimary),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: Icon(
+            prefixIcon,
+            color: c.textHint,
+            size: AppSizes.iconSm,
+          ),
+          suffixText: suffixText,
+          helperText: helperText,
+          helperMaxLines: 2,
         ),
-        suffixText: suffixText,
-        helperText: helperText,
-        helperMaxLines: 2,
+        validator: validator,
       ),
-      validator: validator,
     );
   }
 
-  /// Tab segmen atas: Bulanan vs Tahunan
-  Widget _buildPeriodSelector() {
+  Widget _buildPeriodSelector(AppColorPalette c) {
     return Container(
       padding: const EdgeInsets.all(AppSizes.xs),
       decoration: BoxDecoration(
-        color: AppColors.inputSurface,
+        color: c.surfaceMuted,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
-          _buildPeriodTab('Bulanan', 0),
-          _buildPeriodTab('Tahunan', 1),
+          _buildPeriodTab(c, 'Bulanan', 0),
+          _buildPeriodTab(c, 'Tahunan', 1),
         ],
       ),
     );
   }
 
-  Widget _buildPeriodTab(String label, int index) {
+  Widget _buildPeriodTab(AppColorPalette c, String label, int index) {
     final isActive = _selectedPeriodTab == index;
 
     return Expanded(
@@ -307,23 +312,15 @@ class _KprFormPageState extends State<KprFormPage> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: AppSizes.md),
           decoration: BoxDecoration(
-            color: isActive ? AppColors.white : Colors.transparent,
+            color: isActive ? c.surface : Colors.transparent,
             borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: AppColors.primaryNavy.withValues(alpha: 0.08),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
+            border: isActive ? Border.all(color: c.border) : null,
           ),
           child: Center(
             child: Text(
               label,
               style: AppTypography.inputContent.copyWith(
-                color: isActive ? AppColors.primaryBlue : AppColors.textHint,
+                color: isActive ? c.accent : c.textSecondary,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -333,15 +330,14 @@ class _KprFormPageState extends State<KprFormPage> {
     );
   }
 
-  /// Info box rekomendasi DSR
-  Widget _buildDsrInfoBox() {
+  Widget _buildDsrInfoBox(AppColorPalette c) {
     return Container(
       padding: const EdgeInsets.all(AppSizes.base),
       decoration: BoxDecoration(
-        color: AppColors.infoBlueBg,
+        color: c.accentBg,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
         border: Border.all(
-          color: AppColors.primaryBlue.withValues(alpha: 0.20),
+          color: c.accent.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -350,7 +346,7 @@ class _KprFormPageState extends State<KprFormPage> {
           Icon(
             Icons.info_outline_rounded,
             size: AppSizes.iconMd,
-            color: AppColors.primaryBlue,
+            color: c.accent,
           ),
           const SizedBox(width: AppSizes.md),
           Expanded(
@@ -360,7 +356,7 @@ class _KprFormPageState extends State<KprFormPage> {
                 Text(
                   'Panduan Rasio Cicilan (DSR)',
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.primaryBlue,
+                    color: c.accent,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -368,7 +364,7 @@ class _KprFormPageState extends State<KprFormPage> {
                 Text(
                   'Rekomendasi cicilan maksimal 30% – 40% dari total pendapatan bersih bulanan Anda sesuai standar OJK.',
                   style: AppTypography.captionSmall.copyWith(
-                    color: AppColors.primaryBlue.withValues(alpha: 0.80),
+                    color: c.textSecondary,
                   ),
                 ),
               ],
