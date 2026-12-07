@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/history/data/history_storage.dart';
 import '../failures.dart';
 import '../network/api_client.dart';
 import '../network/api_constants.dart';
@@ -24,6 +25,20 @@ class AuthSession {
 
   /// Status login reaktif untuk kebutuhan UI.
   static final ValueNotifier<bool> loginState = ValueNotifier<bool>(false);
+
+  static final List<VoidCallback> _sessionClearedListeners = [];
+
+  /// Daftarkan listener yang dipanggil saat sesi lokal dibersihkan.
+  static void addSessionClearedListener(VoidCallback listener) {
+    if (!_sessionClearedListeners.contains(listener)) {
+      _sessionClearedListeners.add(listener);
+    }
+  }
+
+  /// Hapus listener pembersihan sesi.
+  static void removeSessionClearedListener(VoidCallback listener) {
+    _sessionClearedListeners.remove(listener);
+  }
 
   /// Kompatibilitas dengan kode lama.
   static bool get isLoggedIn => loginState.value;
@@ -59,10 +74,17 @@ class AuthSession {
   /// Membaca sesi tersimpan saat startup.
   /// Token lama dari SharedPreferences dimigrasikan ke secure storage.
   static Future<void> init() async {
+    if (isTestMode && isLoggedIn && token != null && token!.isNotEmpty) {
+      return;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      String? savedToken = await _secureStorage.read(key: _prefTokenKey);
+      String? savedToken;
+      if (!isTestMode) {
+        savedToken = await _secureStorage.read(key: _prefTokenKey);
+      }
 
       // Migrasi token lama.
       if (savedToken == null || savedToken.isEmpty) {
@@ -71,15 +93,22 @@ class AuthSession {
         if (legacyToken != null &&
             legacyToken.isNotEmpty &&
             !legacyToken.startsWith('mock_')) {
-          try {
-            await _secureStorage.write(key: _prefTokenKey, value: legacyToken);
+          if (!isTestMode) {
+            try {
+              await _secureStorage.write(
+                key: _prefTokenKey,
+                value: legacyToken,
+              );
 
-            savedToken = legacyToken;
+              savedToken = legacyToken;
 
-            // Hapus token lama hanya setelah berhasil disimpan.
-            await prefs.remove(_prefTokenKey);
-          } catch (_) {
-            // Tetap gunakan token lama dalam memori jika migrasi gagal.
+              // Hapus token lama hanya setelah berhasil disimpan.
+              await prefs.remove(_prefTokenKey);
+            } catch (_) {
+              // Tetap gunakan token lama dalam memori jika migrasi gagal.
+              savedToken = legacyToken;
+            }
+          } else {
             savedToken = legacyToken;
           }
         }
@@ -126,8 +155,12 @@ class AuthSession {
     String? userId,
     String? phoneNumber,
   }) async {
-    // Simpan JWT terlebih dahulu ke secure storage.
-    await _secureStorage.write(key: _prefTokenKey, value: jwtToken);
+    // Simpan JWT terlebih dahulu ke secure storage (dilewati saat test mode).
+    if (!isTestMode) {
+      try {
+        await _secureStorage.write(key: _prefTokenKey, value: jwtToken);
+      } catch (_) {}
+    }
 
     final prefs = await SharedPreferences.getInstance();
 
@@ -153,6 +186,51 @@ class AuthSession {
     currentUserPhone = phoneNumber;
 
     isLoggedIn = true;
+  }
+
+  /// Memperbarui cache profil lokal setelah pembaruan profil berhasil.
+  static Future<void> updateLocalProfileCache({
+    required String fullName,
+    String? phoneNumber,
+    String? userId,
+    String? email,
+  }) async {
+    final cleanName = fullName.trim();
+    final cleanPhone =
+        (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+            ? phoneNumber.trim()
+            : null;
+
+    currentUserName = cleanName;
+    currentUserPhone = cleanPhone;
+
+    if (userId != null && userId.isNotEmpty) {
+      currentUserId = userId;
+    }
+
+    if (email != null && email.trim().isNotEmpty) {
+      currentUserEmail = email.trim().toLowerCase();
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setString(_prefNameKey, cleanName);
+
+      if (cleanPhone != null) {
+        await prefs.setString(_prefPhoneKey, cleanPhone);
+      } else {
+        await prefs.remove(_prefPhoneKey);
+      }
+
+      if (currentUserId != null) {
+        await prefs.setString(_prefUserIdKey, currentUserId!);
+      }
+
+      if (currentUserEmail != null) {
+        await prefs.setString(_prefEmailKey, currentUserEmail!);
+      }
+    } catch (_) {}
   }
 
   /// Login menggunakan REST API Flask.
@@ -338,9 +416,18 @@ class AuthSession {
     currentUserPhone = null;
     currentUserId = null;
 
-    try {
-      await _secureStorage.delete(key: _prefTokenKey);
-    } catch (_) {}
+    HistoryStorage.clearMemory();
+    for (final listener in List<VoidCallback>.from(_sessionClearedListeners)) {
+      try {
+        listener();
+      } catch (_) {}
+    }
+
+    if (!isTestMode) {
+      try {
+        await _secureStorage.delete(key: _prefTokenKey);
+      } catch (_) {}
+    }
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -371,6 +458,8 @@ class AuthSession {
       '/predict-result',
       '/kpr-form',
       '/kpr-result',
+      '/notification',
+      '/cek-kewajaran',
     ];
 
     return protectedRoutes.contains(routeName);

@@ -53,15 +53,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
     super.dispose();
   }
 
-  /// Menyimpan status onboarding sebelum berpindah halaman.
+  /// Menyimpan status onboarding sebelum berpindah ke halaman utama publik.
   Future<void> _finishOnboarding() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setBool(_onboardingKey, true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_onboardingKey, true);
+    } catch (_) {}
 
     if (!mounted) return;
 
-    Navigator.pushReplacementNamed(context, AppRoutes.login);
+    Navigator.pushReplacementNamed(context, AppRoutes.main);
   }
 
   void _nextPage() {

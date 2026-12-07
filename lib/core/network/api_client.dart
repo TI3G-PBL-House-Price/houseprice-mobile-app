@@ -14,6 +14,9 @@ class ApiClient {
 
   static http.Client _client = http.Client();
 
+  /// Callback global ketika terjadi HTTP 401 (sesi kedaluwarsa / dicabut).
+  static void Function()? onUnauthorized;
+
   /// Mencegah beberapa request 401 menghapus sesi secara bersamaan.
   static bool _isHandlingUnauthorized = false;
 
@@ -242,6 +245,10 @@ class ApiClient {
         } finally {
           _isHandlingUnauthorized = false;
         }
+
+        try {
+          onUnauthorized?.call();
+        } catch (_) {}
       }
 
       throw AuthFailure(message);

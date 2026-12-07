@@ -55,21 +55,29 @@ class _SplashPageState extends State<SplashPage> {
           AuthSession.isLoggedIn) {
         final isValid = await AuthSession.verifySession();
 
-        destination = isValid
-            ? AppRoutes.main
-            : AppRoutes.login;
+        if (isValid) {
+          destination = AppRoutes.main;
+        } else {
+          final prefs = await SharedPreferences.getInstance();
+          final hasSeenOnboarding =
+              prefs.getBool(_onboardingKey) ?? false;
+
+          destination = hasSeenOnboarding
+              ? AppRoutes.main
+              : AppRoutes.onboarding;
+        }
       } else {
         final prefs = await SharedPreferences.getInstance();
         final hasSeenOnboarding =
             prefs.getBool(_onboardingKey) ?? false;
 
         destination = hasSeenOnboarding
-            ? AppRoutes.login
+            ? AppRoutes.main
             : AppRoutes.onboarding;
       }
     } catch (_) {
-      // Jika pemeriksaan gagal, arahkan ke halaman login.
-      destination = AppRoutes.login;
+      // Jika pemeriksaan gagal, arahkan ke halaman utama publik.
+      destination = AppRoutes.main;
     }
 
     if (!mounted) return;
