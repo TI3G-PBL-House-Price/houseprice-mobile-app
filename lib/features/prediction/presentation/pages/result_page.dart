@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -22,6 +21,10 @@ class ResultPage extends StatefulWidget {
   });
 
   final PredictionResultData data;
+
+  /// Dipertahankan agar pemanggil lama tetap kompatibel. Hasil prediksi sudah
+  /// otomatis tersimpan ke riwayat oleh halaman pemanggil, jadi tidak ada lagi
+  /// tombol Simpan di halaman ini.
   final bool autoSaved;
 
   @override
@@ -31,18 +34,10 @@ class ResultPage extends StatefulWidget {
 class _ResultPageState extends State<ResultPage> {
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
-  late bool _saved;
-
   // ── State Cek Kewajaran ───────────────────────────────────────────────────
   final _penawaranCtrl = TextEditingController();
   KewajaranResult? _kewajaranResult;
   bool _isEvaluating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _saved = widget.autoSaved;
-  }
 
   String _short(int v) {
     if (v >= 1000000000) {
@@ -796,7 +791,7 @@ class _ResultPageState extends State<ResultPage> {
     );
   }
 
-  /// Tombol aksi bawah: Hitung Ulang, Simpan, Bagikan
+  /// Tombol aksi bawah: satu tombol "Hitung Ulang" (kembali ke form).
   Widget _buildActions() {
     return Container(
       color: AppColors.cardBackground,
@@ -808,70 +803,20 @@ class _ResultPageState extends State<ResultPage> {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _secondaryButton(
-                    icon: Icons.refresh_rounded,
-                    label: 'Hitung Ulang',
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-                const SizedBox(width: AppSizes.md),
-                Expanded(
-                  child: _secondaryButton(
-                    icon: _saved
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
-                    label: _saved ? 'Tersimpan' : 'Simpan',
-                    onPressed: _save,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSizes.md),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: _share,
-                icon: const Icon(Icons.ios_share_rounded, size: 18),
-                label: const Text('Bagikan Estimasi Nilai'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryNavy,
-                  foregroundColor: AppColors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                  ),
-                ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Hitung Ulang'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryNavy,
+              foregroundColor: AppColors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _secondaryButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) {
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 18),
-        label: Text(label),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.inputSurface,
-          foregroundColor: AppColors.textPrimary,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
           ),
         ),
       ),

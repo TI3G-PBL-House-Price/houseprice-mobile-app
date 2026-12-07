@@ -157,6 +157,16 @@ void main() {
       expect(KprInputValidator.sukuBunga('6.5'), isNull);
     });
 
+    test('Validasi suku bunga menerima koma desimal (BUG-08)', () {
+      expect(KprInputValidator.sukuBunga('7,5'), isNull);
+      expect(KprInputValidator.sukuBunga('7.5'), isNull);
+      expect(KprInputValidator.sukuBunga(' 7,5 '), isNull);
+      expect(KprInputValidator.sukuBunga('0,0'), isNotNull);
+      expect(KprInputValidator.sukuBunga('30,5'), isNotNull);
+      expect(KprInputValidator.sukuBunga('abc'), isNotNull);
+      expect(KprInputValidator.sukuBunga('7,5,2'), isNotNull);
+    });
+
     test('Validasi tenor', () {
       expect(KprInputValidator.tenor('0'), isNotNull);
       expect(KprInputValidator.tenor('40'), isNotNull); // max 35 tahun

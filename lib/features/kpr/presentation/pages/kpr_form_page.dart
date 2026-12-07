@@ -51,7 +51,8 @@ class _KprFormPageState extends State<KprFormPage> {
 
     final harga = double.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0;
     final dp = double.tryParse(_dpCtrl.text.replaceAll('.', '')) ?? 0;
-    final bunga = double.tryParse(_bungaCtrl.text) ?? 0;
+    final bunga =
+        double.tryParse(_bungaCtrl.text.trim().replaceAll(',', '.')) ?? 0;
     final tenor = int.tryParse(_tenorCtrl.text) ?? 0;
     final pendapatan =
         double.tryParse(_pendapatanCtrl.text.replaceAll('.', '')) ?? 0;
@@ -219,13 +220,14 @@ class _KprFormPageState extends State<KprFormPage> {
               Center(
                 child: TextButton(
                   onPressed: () {
+                    _formKey.currentState?.reset();
+                    setState(() => _selectedPeriodTab = 0);
                     _hargaCtrl.clear();
                     _dpCtrl.clear();
                     _bungaCtrl.text = '7.5';
                     _tenorCtrl.text = '20';
                     _pendapatanCtrl.clear();
                     _cicilanLainCtrl.text = '0';
-                    _formKey.currentState?.reset();
                   },
                   child: Text(
                     'Atur Ulang Form',

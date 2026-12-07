@@ -223,7 +223,7 @@ class KprInputValidator {
 
   static String? sukuBunga(String? value) {
     if (value == null || value.trim().isEmpty) return 'Suku bunga wajib diisi';
-    final v = double.tryParse(value);
+    final v = double.tryParse(value.trim().replaceAll(',', '.'));
     if (v == null) return 'Masukkan angka desimal yang valid (contoh: 7.5)';
     if (v <= 0) return 'Suku bunga harus lebih dari 0%';
     if (v > 30) return 'Suku bunga tidak wajar (maks. 30%)';
