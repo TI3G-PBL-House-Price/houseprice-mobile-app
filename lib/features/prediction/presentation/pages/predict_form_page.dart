@@ -12,6 +12,7 @@ import '../../data/prediction_result_data.dart';
 import '../../data/prediction_service.dart';
 import '../widgets/property_specification_form.dart';
 import 'property_specification_form.dart';
+
 import 'result_page.dart';
 
 /// Mode yang tersedia di tab Estimasi.

@@ -1,126 +1,193 @@
+
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/session/auth_session.dart';
 import 'history_record.dart';
 
-/// Penyimpanan riwayat di perangkat (tanpa server) memakai shared_preferences.
-/// Daftar di memori langsung berubah, penyimpanan ke perangkat menyusul.
+/// Penyimpanan riwayat lokal yang dipisahkan berdasarkan akun.
 class HistoryStorage {
   HistoryStorage._();
 
-  static const String _key = 'history_records_v1';
+  static const String _keyPrefix = 'history_records_v1_';
 
-  /// Data contoh yang tampil saat belum ada riwayat tersimpan.
-  static List<HistoryRecord> _seed() => [
-        HistoryRecord(
-          type: 'prediksi',
-          location: 'Jakarta Selatan - Kebayoran Baru',
-          result: 2650000000,
-          date: DateTime(2026, 10, 22, 14, 30),
-        ),
-        HistoryRecord(
-          type: 'kpr',
-          location: 'Simulasi KPR - 20 Tahun',
-          result: 8420000,
-          date: DateTime(2026, 10, 21, 10, 15),
-        ),
-        HistoryRecord(
-          type: 'prediksi',
-          location: 'Jakarta Pusat - Menteng',
-          result: 4100000000,
-          date: DateTime(2026, 10, 20, 9, 0),
-        ),
-      ];
+  /// Identitas akun aktif.
+  static String get _accountId {
+    final userId = AuthSession.currentUserId;
+    final email = AuthSession.currentUserEmail;
 
-  /// Daftar di memori, dibaca UI secara langsung.
-  static final List<HistoryRecord> records = _seed();
+    if (userId != null && userId.isNotEmpty) {
+      return userId;
+    }
 
-  // Catatan baru yang ditambahkan sebelum data tersimpan selesai dimuat.
+    if (email != null && email.isNotEmpty) {
+      return email.toLowerCase();
+    }
+
+    throw StateError(
+      'Tidak ada akun aktif untuk mengakses riwayat.',
+    );
+  }
+
+  static String get _key => '$_keyPrefix$_accountId';
+
+  /// Riwayat akun yang sedang aktif.
+  static final List<HistoryRecord> records = [];
+
   static final List<HistoryRecord> _pending = [];
-  static bool _loaded = false;
+
+  static String? _loadedAccountKey;
+  static String? _loadingAccountKey;
   static Future<void>? _loading;
 
-  /// Memuat riwayat dari perangkat (hanya sekali).
-  static Future<void> load() => _loading ??= _doLoad();
+  /// Memuat riwayat milik akun aktif.
+  static Future<void> load() async {
+    final accountKey = _key;
 
-  static Future<void> _doLoad() async {
-    List<HistoryRecord>? stored;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_key);
-      if (raw != null) {
-        final decoded = jsonDecode(raw) as List<dynamic>;
-        stored = <HistoryRecord>[];
-        for (final item in decoded) {
-          try {
-            stored.add(
-              HistoryRecord.fromJson(Map<String, dynamic>.from(item as Map)),
-            );
-          } catch (_) {
-            // Lewati catatan yang rusak.
-          }
-        }
-      }
-    } catch (_) {
-      // Penyimpanan tidak tersedia: pakai data di memori, coba lagi nanti.
-      _loading = null;
+    if (_loadedAccountKey == accountKey) {
       return;
     }
 
-    _loaded = true;
-    if (stored != null) {
+    if (_loadingAccountKey == accountKey && _loading != null) {
+      await _loading;
+      return;
+    }
+
+    // Jangan gunakan data akun sebelumnya.
+    records.clear();
+    _pending.clear();
+    _loadedAccountKey = null;
+
+    _loadingAccountKey = accountKey;
+
+    final future = _doLoad(accountKey);
+    _loading = future;
+
+    await future;
+  }
+
+  static Future<void> _doLoad(String accountKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(accountKey);
+
+      final stored = <HistoryRecord>[];
+
+      if (raw != null) {
+        try {
+          final decoded = jsonDecode(raw) as List<dynamic>;
+
+          for (final item in decoded) {
+            try {
+              stored.add(
+                HistoryRecord.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              );
+            } catch (_) {
+              // Lewati catatan yang formatnya rusak.
+            }
+          }
+        } catch (_) {
+          // Format penyimpanan tidak valid.
+        }
+      }
+
+      // Akun mungkin berubah selama proses pemuatan.
+      if (_key != accountKey) return;
+
       records
         ..clear()
-        ..addAll([..._pending, ...stored]);
-    }
-    if (_pending.isNotEmpty) {
+        ..addAll(_pending)
+        ..addAll(stored);
+
       _pending.clear();
-      await _persist();
-    }
-  }
+      _loadedAccountKey = accountKey;
 
-  /// Menambah catatan baru di paling atas (langsung tampil), lalu menyimpannya.
-  static void add(HistoryRecord record) {
-    records.insert(0, record);
-    if (_loaded) {
-      _persist();
-    } else {
-      _pending.insert(0, record);
-      load();
-    }
-  }
-
-  /// Menghapus satu catatan.
-  static void remove(HistoryRecord record) {
-    records.remove(record);
-    _pending.remove(record);
-    if (_loaded) _persist();
-  }
-
-  /// Mengembalikan riwayat ke data contoh dan menghapus data tersimpan.
-  static void reset() {
-    records
-      ..clear()
-      ..addAll(_seed());
-    _pending.clear();
-    _clearStored();
-  }
-
-  static Future<void> _clearStored() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_key);
-    } catch (_) {}
-  }
-
-  static Future<void> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final data = records.map((e) => e.toJson()).toList();
-      await prefs.setString(_key, jsonEncode(data));
+      if (_pending.isNotEmpty) {
+        await _persistFor(accountKey);
+      }
     } catch (_) {
-      // Gagal menyimpan: data tetap ada di memori selama aplikasi berjalan.
+      // Gagal membaca penyimpanan. Pemuatan dapat dicoba kembali.
+    } finally {
+      if (_loadingAccountKey == accountKey) {
+        _loadingAccountKey = null;
+        _loading = null;
+      }
     }
   }
+
+  /// Menambahkan riwayat ke akun aktif.
+  static Future<void> add(HistoryRecord record) async {
+    final accountKey = _key;
+
+    await load();
+
+    if (_key != accountKey) return;
+
+    records.insert(0, record);
+    await _persistFor(accountKey);
+  }
+
+  /// Menghapus satu catatan milik akun aktif.
+  static Future<void> remove(HistoryRecord record) async {
+    final accountKey = _key;
+
+    await load();
+
+    if (_key != accountKey) return;
+
+    records.remove(record);
+    await _persistFor(accountKey);
+  }
+
+  /// Menghapus seluruh riwayat akun aktif.
+  static Future<void> reset() async {
+    final accountKey = _key;
+
+    await load();
+
+    if (_key != accountKey) return;
+
+    records.clear();
+    _pending.clear();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(accountKey);
+    } catch (_) {
+      // Data memori tetap kosong selama aplikasi berjalan.
+    }
+  }
+
+  /// Menyimpan daftar riwayat akun tertentu.
+  static Future<void> _persistFor(String accountKey) async {
+    if (_key != accountKey) return;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      if (_key != accountKey) return;
+
+      final data = records.map((record) => record.toJson()).toList();
+
+      await prefs.setString(
+        accountKey,
+        jsonEncode(data),
+      );
+    } catch (_) {
+      // Data tetap tersedia di memori selama aplikasi berjalan.
+    }
+  }
+
+      /// Membersihkan cache riwayat dari memori tanpa menghapus data permanen.
+    static void clearMemory() {
+      records.clear();
+      _pending.clear();
+
+      _loadedAccountKey = null;
+      _loadingAccountKey = null;
+      _loading = null;
+    }
 }

@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -8,8 +10,6 @@ import '../../../../routes.dart';
 
 /// Halaman Carousel Get Started / Onboarding.
 /// Referensi: docs/docs/design-system.md § 3A – Onboarding Carousel Screen
-/// 3 Slide interaktif dengan ilustrasi proporsi 45%, dot indicators dinamis,
-/// tombol Lewati (Skip), Lanjut (Next), dan Mulai Sekarang (Get Started).
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 
@@ -20,6 +20,8 @@ class OnboardingPage extends StatefulWidget {
 class _OnboardingPageState extends State<OnboardingPage> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+
+  static const String _onboardingKey = 'has_seen_onboarding';
 
   static const List<Map<String, dynamic>> _slides = [
     {
@@ -51,8 +53,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
     super.dispose();
   }
 
-  void _finishOnboarding() {
-    Navigator.pushReplacementNamed(context, AppRoutes.landing);
+  /// Menyimpan status onboarding sebelum berpindah halaman.
+  Future<void> _finishOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setBool(_onboardingKey, true);
+
+    if (!mounted) return;
+
+    Navigator.pushReplacementNamed(context, AppRoutes.login);
   }
 
   void _nextPage() {
@@ -92,7 +101,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // PageView Carousel
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -106,23 +114,24 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
             ),
 
-            // Bagian Bawah: Dot Indicators & Tombol Aksi
             Padding(
               padding: const EdgeInsets.all(AppSizes.xl),
               child: Column(
                 children: [
-                  // Dot Indicators (24x8 dp aktif, 8x8 dp tidak aktif)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(_slides.length, (index) {
                       final isActive = index == _currentPage;
+
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         width: isActive ? 24 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: isActive ? AppColors.primaryBlue : const Color(0xFFCBD5E1),
+                          color: isActive
+                              ? AppColors.primaryBlue
+                              : const Color(0xFFCBD5E1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       );
@@ -130,7 +139,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   ),
                   const SizedBox(height: AppSizes.xl),
 
-                  // Tombol Navigasi Bawah
                   if (isLastPage)
                     GradientButton(
                       text: 'Mulai Sekarang',
@@ -140,32 +148,37 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   else
                     Row(
                       children: [
-                        // Tombol Sebelumnya (jika bukan slide 0)
                         if (_currentPage > 0) ...[
                           OutlinedButton(
                             onPressed: () {
                               _pageController.previousPage(
-                                duration: const Duration(milliseconds: 300),
+                                duration:
+                                    const Duration(milliseconds: 300),
                                 curve: Curves.easeInOut,
                               );
                             },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.primaryNavy,
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              side: const BorderSide(
+                                color: Color(0xFFCBD5E1),
+                              ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSizes.lg,
                                 vertical: AppSizes.base,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                                borderRadius: BorderRadius.circular(
+                                  AppSizes.radiusMd,
+                                ),
                               ),
                             ),
-                            child: const Icon(Icons.arrow_back_rounded, size: 20),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 20,
+                            ),
                           ),
                           const SizedBox(width: AppSizes.md),
                         ],
-
-                        // Tombol Next (Lanjut)
                         Expanded(
                           child: GradientButton(
                             text: 'Lanjut',
@@ -193,20 +206,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Ilustrasi Visual (Proporsi ~40-45% tinggi layar)
           SizedBox(
             height: illustrationHeight,
             child: Center(
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Latar Belakang Lingkaran Halus
                   Container(
                     width: 200,
                     height: 200,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                      color:
+                          AppColors.primaryBlue.withValues(alpha: 0.08),
                     ),
                   ),
                   Container(
@@ -214,11 +226,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     height: 150,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                      color:
+                          AppColors.primaryBlue.withValues(alpha: 0.12),
                     ),
                   ),
-
-                  // Kartu Utama Ilustrasi
                   Container(
                     width: 120,
                     height: 120,
@@ -227,7 +238,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       borderRadius: BorderRadius.circular(28),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                          color: AppColors.primaryBlue.withValues(
+                            alpha: 0.35,
+                          ),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -246,7 +259,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
           ),
 
-          // Badge Seksi
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.md,
@@ -266,7 +278,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
           const SizedBox(height: AppSizes.md),
 
-          // Teks Headline (22sp Bold terpusat)
           Text(
             slide['title'] as String,
             textAlign: TextAlign.center,
@@ -278,7 +289,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
           const SizedBox(height: AppSizes.md),
 
-          // Teks Body (14sp Regular terpusat)
           Text(
             slide['description'] as String,
             textAlign: TextAlign.center,

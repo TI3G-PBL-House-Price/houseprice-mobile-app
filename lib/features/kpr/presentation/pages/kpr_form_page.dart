@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -45,7 +46,7 @@ class _KprFormPageState extends State<KprFormPage> {
   }
 
   /// Proses kalkulasi — logika ada di business_logic/kpr_calculator.dart
-  void _hitung() {
+  Future<void> _hitung() async {
     if (!_formKey.currentState!.validate()) return;
 
     final harga = double.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0;
@@ -67,11 +68,13 @@ class _KprFormPageState extends State<KprFormPage> {
       cicilanLainBulanan: cicilanLain,
     );
 
-    HistoryBottomSheet.addRecord(
+    await HistoryBottomSheet.addRecord(
       type: 'kpr',
       location: 'Simulasi KPR - $tenor Tahun',
       result: result.angsuranBulanan.round(),
     );
+
+    if (!mounted) return;
 
     Navigator.push(
       context,
@@ -115,17 +118,16 @@ class _KprFormPageState extends State<KprFormPage> {
               ),
               const SizedBox(height: AppSizes.lg),
 
-              // ── Pemilih Periode (Bulanan / Tahunan) ───────────────────────
+              // Pemilih Periode (Bulanan / Tahunan)
               _buildPeriodSelector(),
               const SizedBox(height: AppSizes.lg),
 
-              // ── Input Finansial ───────────────────────────────────────────
+              // Input Finansial
               SectionCard(
                 icon: Icons.account_balance_rounded,
                 title: 'Data Finansial',
                 badge: 'Rupiah',
                 children: [
-                  // Harga properti
                   _buildField(
                     controller: _hargaCtrl,
                     label: 'Nilai Properti / Harga Rumah',
@@ -135,7 +137,6 @@ class _KprFormPageState extends State<KprFormPage> {
                     validator: KprInputValidator.hargaProperti,
                   ),
                   const SizedBox(height: AppSizes.md),
-                  // Uang muka
                   _buildField(
                     controller: _dpCtrl,
                     label: 'Uang Muka / DP (Rupiah)',
@@ -145,24 +146,24 @@ class _KprFormPageState extends State<KprFormPage> {
                     useThousandFormatter: true,
                     validator: (v) {
                       final harga = double.tryParse(
-                              _hargaCtrl.text.replaceAll('.', '')) ??
+                            _hargaCtrl.text.replaceAll('.', ''),
+                          ) ??
                           0;
                       return KprInputValidator.uangMuka(v, harga);
                     },
                   ),
                   const SizedBox(height: AppSizes.md),
-                  // Suku bunga
                   _buildField(
                     controller: _bungaCtrl,
                     label: 'Suku Bunga Tetap per Tahun (%)',
                     hint: 'Contoh: 6.5',
                     prefixIcon: Icons.percent_rounded,
                     suffixText: '% p.a.',
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     validator: KprInputValidator.sukuBunga,
                   ),
                   const SizedBox(height: AppSizes.md),
-                  // Tenor
                   _buildField(
                     controller: _tenorCtrl,
                     label: 'Tenor Pinjaman (Tahun)',
@@ -175,7 +176,7 @@ class _KprFormPageState extends State<KprFormPage> {
                 ],
               ),
 
-              // ── Seksi 2: Profil Pendapatan ────────────────────────────────
+              // Profil Pendapatan
               SectionCard(
                 icon: Icons.wallet_rounded,
                 title: 'Profil Pendapatan & Beban',
@@ -205,11 +206,11 @@ class _KprFormPageState extends State<KprFormPage> {
                 ],
               ),
 
-              // ── Kotak Informasi DSR ───────────────────────────────────────
+              // Kotak Informasi DSR
               _buildDsrInfoBox(),
               const SizedBox(height: AppSizes.lg),
 
-              // ── Tombol CTA ────────────────────────────────────────────────
+              // Tombol CTA
               GradientButton(
                 text: 'Hitung Simulasi KPR',
                 icon: Icons.calculate_rounded,
@@ -230,8 +231,9 @@ class _KprFormPageState extends State<KprFormPage> {
                   },
                   child: Text(
                     'Atur Ulang Form',
-                    style: AppTypography.caption
-                        .copyWith(color: AppColors.textSecondary),
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ),
@@ -265,7 +267,11 @@ class _KprFormPageState extends State<KprFormPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(prefixIcon, color: AppColors.textHint, size: AppSizes.iconSm),
+        prefixIcon: Icon(
+          prefixIcon,
+          color: AppColors.textHint,
+          size: AppSizes.iconSm,
+        ),
         suffixText: suffixText,
         helperText: helperText,
         helperMaxLines: 2,
@@ -293,6 +299,7 @@ class _KprFormPageState extends State<KprFormPage> {
 
   Widget _buildPeriodTab(String label, int index) {
     final isActive = _selectedPeriodTab == index;
+
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _selectedPeriodTab = index),
