@@ -400,6 +400,17 @@ def test_03_login_flow(driver: webdriver.Remote) -> None:
             )
             reg_pass.click()
             reg_pass.send_keys(TEST_PASSWORD)
+            safe_hide_keyboard(driver)
+
+            for _ in range(3):
+                if has_el(
+                    driver,
+                    res_id="register_confirm_password_input",
+                    text="Ulangi kata sandi",
+                    timeout=2,
+                ):
+                    break
+                scroll_down(driver)
 
             reg_confirm = find_el(
                 driver,
