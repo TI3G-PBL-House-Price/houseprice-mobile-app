@@ -152,6 +152,13 @@ class _CekKewajaranSectionState extends State<CekKewajaranSection> {
       type: 'prediksi',
       location: '${data.city} - ${data.district}',
       result: data.midPrice,
+      remoteId: data.predictionId,
+      bed: data.bedrooms,
+      bath: data.bathrooms,
+      carport: data.garage,
+      surfaceArea: data.landArea.toDouble(),
+      buildingArea: data.buildingArea.toDouble(),
+      modelVersion: data.modelVersion,
     );
 
     if (!mounted) return;

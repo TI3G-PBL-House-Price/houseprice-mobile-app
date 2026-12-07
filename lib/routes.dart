@@ -10,8 +10,8 @@ import 'features/navigation/presentation/pages/main_navigation_page.dart';
 import 'features/notification/presentation/pages/notification_page.dart';
 import 'features/onboarding/presentation/pages/onboarding_page.dart';
 import 'features/onboarding/presentation/pages/splash_page.dart';
+import 'features/prediction/presentation/pages/cek_kewajaran_page.dart';
 import 'features/prediction/presentation/pages/predict_form_page.dart';
-import 'features/prediction/presentation/pages/property_specification_form.dart';
 import 'features/prediction/presentation/pages/result_page.dart';
 import 'features/profile/presentation/pages/profile_page.dart';
 

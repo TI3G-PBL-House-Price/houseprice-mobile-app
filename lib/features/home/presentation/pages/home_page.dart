@@ -320,6 +320,13 @@ class _HomePageState extends State<HomePage> {
 
               const SizedBox(height: AppSizes.lg),
 
+              // Akses Cepat: Prediksi Harga & Cek Kewajaran Harga.
+              Text('Akses Cepat', style: AppTypography.sectionHeader),
+              const SizedBox(height: AppSizes.sm),
+              _buildQuickAccessSection(),
+
+              const SizedBox(height: AppSizes.lg),
+
               // Section: Statistik Per Wilayah.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -364,6 +371,127 @@ class _HomePageState extends State<HomePage> {
               ..._cityStats.map(_buildCityTile),
 
               const SizedBox(height: AppSizes.xxl),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openCekKewajaran() {
+    if (!AuthSession.isLoggedIn) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Silakan masuk terlebih dahulu untuk mengakses fitur Cek Kewajaran Harga.',
+            ),
+            backgroundColor: AppColors.primaryNavy,
+            duration: Duration(seconds: 2),
+          ),
+        );
+
+      Navigator.pushNamed(context, AppRoutes.login).then((_) {
+        if (mounted && AuthSession.isLoggedIn) {
+          Navigator.pushNamed(context, AppRoutes.cekKewajaran);
+        }
+      });
+      return;
+    }
+
+    Navigator.pushNamed(context, AppRoutes.cekKewajaran);
+  }
+
+  Widget _buildQuickAccessSection() {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildQuickAccessCard(
+            icon: Icons.auto_awesome_rounded,
+            title: 'Prediksi Harga',
+            subtitle: 'Taksir nilai pasar ML',
+            color: AppColors.primaryBlue,
+            bgColor: AppColors.infoBlueBg,
+            onTap: () {
+              if (widget.onSelectTab != null) {
+                widget.onSelectTab!(1);
+              } else {
+                Navigator.pushNamed(context, AppRoutes.predictForm);
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: AppSizes.md),
+        Expanded(
+          child: _buildQuickAccessCard(
+            icon: Icons.price_check_rounded,
+            title: 'Cek Kewajaran',
+            subtitle: 'Bandingkan penawaran',
+            color: AppColors.successGreen,
+            bgColor: AppColors.successGreenBg,
+            onTap: _openCekKewajaran,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickAccessCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.cardBackground,
+      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        child: Container(
+          padding: const EdgeInsets.all(AppSizes.base),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryNavy.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSizes.sm),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+                ),
+                child: Icon(icon, size: AppSizes.iconMd, color: color),
+              ),
+              const SizedBox(height: AppSizes.md),
+              Text(
+                title,
+                style: AppTypography.inputContent.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: AppTypography.captionSmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),

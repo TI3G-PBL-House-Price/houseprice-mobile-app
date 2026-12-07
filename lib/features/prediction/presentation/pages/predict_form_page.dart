@@ -11,7 +11,7 @@ import '../../../history/presentation/widgets/history_bottom_sheet.dart';
 import '../../data/prediction_result_data.dart';
 import '../../data/prediction_service.dart';
 import '../widgets/property_specification_form.dart';
-import 'property_specification_form.dart';
+import 'cek_kewajaran_page.dart';
 
 import 'result_page.dart';
 
@@ -133,6 +133,13 @@ class _PredictFormPageState extends State<PredictFormPage> {
       type: 'prediksi',
       location: '${data.city} - ${data.district}',
       result: data.midPrice,
+      remoteId: data.predictionId,
+      bed: data.bedrooms,
+      bath: data.bathrooms,
+      carport: data.garage,
+      surfaceArea: data.landArea.toDouble(),
+      buildingArea: data.buildingArea.toDouble(),
+      modelVersion: data.modelVersion,
     );
 
     if (!mounted) return;
