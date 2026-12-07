@@ -118,12 +118,14 @@ void main() {
         ),
       );
 
-      // Enter registration details using indices of text fields
+      // Enter registration details using indices of text fields:
+      // 0: Nama, 1: Email, 2: Nomor HP (Opsional), 3: Kata Sandi, 4: Konfirmasi
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(0), 'Budi Santoso');
       await tester.enterText(textFields.at(1), 'budi@example.com');
-      await tester.enterText(textFields.at(2), 'BudiPass123');
+      await tester.enterText(textFields.at(2), '081234567890');
       await tester.enterText(textFields.at(3), 'BudiPass123');
+      await tester.enterText(textFields.at(4), 'BudiPass123');
       await tester.pump();
 
       // Tap Daftar Akun Baru
@@ -149,6 +151,45 @@ void main() {
       // Verify successful login
       expect(AuthSession.isLoggedIn, isTrue);
       expect(find.text('Landing Screen'), findsOneWidget);
+    });
+
+    testWidgets('RegisterPage accepts plus-addressed email with long TLD and optional phone number', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      AuthSession.registeredAccounts.clear();
+      AuthSession.isLoggedIn = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          routes: {
+            '/': (_) => const RegisterPage(),
+            AppRoutes.login: (_) => const LoginPage(),
+          },
+        ),
+      );
+
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), 'Sari Wijaya');
+      await tester.enterText(textFields.at(1), 'user+test@rumah.digital');
+      await tester.enterText(textFields.at(2), '+6281234567890');
+      await tester.enterText(textFields.at(3), 'SariPass123');
+      await tester.enterText(textFields.at(4), 'SariPass123');
+      await tester.pump();
+
+      await tester.ensureVisible(find.text('Daftar Akun Baru'));
+      await tester.tap(find.text('Daftar Akun Baru'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selamat Datang'), findsOneWidget);
+      expect(
+        AuthSession.registeredAccounts.containsKey('user+test@rumah.digital'),
+        isTrue,
+      );
     });
   });
 }
