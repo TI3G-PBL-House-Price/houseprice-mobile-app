@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
-import '../../../../core/widgets/custom_text_field.dart';
+import '../../../../core/failures.dart';
+import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/widgets/gradient_button.dart';
-import '../../../../core/widgets/section_card.dart';
+import '../../../../core/widgets/house_price_app_bar.dart';
+import '../../../../routes.dart';
 import '../../../history/presentation/widgets/history_bottom_sheet.dart';
+import '../../data/prediction_result_data.dart';
+import '../../data/prediction_service.dart';
+import '../widgets/property_specification_form.dart';
 import 'result_page.dart';
 
-/// Layar Form Prediksi ML (FR-MOB-02).
-/// Form input parameter properti untuk estimasi harga.
-/// Referensi: design-system.md § 3A – Struktur Kartu Form Input Properti
+/// Layar Estimasi Harga Rumah (FR-MOB-02) berbasis model Machine Learning.
 class PredictFormPage extends StatefulWidget {
   const PredictFormPage({super.key});
 
@@ -20,229 +23,158 @@ class PredictFormPage extends StatefulWidget {
 }
 
 class _PredictFormPageState extends State<PredictFormPage> {
-  // ── Mock Data Dropdown ─────────────────────────────────────────────────────
-  static const _kotaOptions = [
-    'Jakarta Selatan',
-    'Jakarta Barat',
-    'Jakarta Timur',
-    'Jakarta Utara',
-    'Jakarta Pusat',
-  ];
+  late final PropertySpecController _spec;
+  bool _isLoading = false;
 
-  static const Map<String, List<String>> _kecamatanMap = {
-    'Jakarta Selatan': ['Kebayoran Baru', 'Cilandak', 'Pesanggrahan', 'Jagakarsa', 'Pancoran'],
-    'Jakarta Barat': ['Kebon Jeruk', 'Grogol Petamburan', 'Cengkareng', 'Kali Deres', 'Tambora'],
-    'Jakarta Timur': ['Matraman', 'Jatinegara', 'Duren Sawit', 'Cakung', 'Cipayung'],
-    'Jakarta Utara': ['Kelapa Gading', 'Tanjung Priok', 'Koja', 'Penjaringan', 'Pademangan'],
-    'Jakarta Pusat': ['Menteng', 'Tanah Abang', 'Gambir', 'Senen', 'Cempaka Putih'],
-  };
+  @override
+  void initState() {
+    super.initState();
+    _spec = PropertySpecController();
+    _spec.loadLocations();
+  }
 
-  String? _selectedKota;
-  String? _selectedKecamatan;
+  @override
+  void dispose() {
+    _spec.dispose();
+    super.dispose();
+  }
+
+  void _showValidationError(String message) {
+    if (!mounted) return;
+    final c = context.colors;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: c.danger,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Eksekusi estimasi ML lalu membuka halaman hasil prediksi.
+  Future<void> _handlePredict() async {
+    final check = _spec.validate();
+    if (check.error != null) {
+      _showValidationError(check.error!);
+      return;
+    }
+    final input = check.input!;
+
+    setState(() => _isLoading = true);
+
+    if (AuthSession.isTestMode) {
+      _openResult(buildTestPrediction(input));
+      return;
+    }
+
+    PredictionResultData resultData;
+    try {
+      resultData = await PredictionService.predictPrice(
+        city: input.city,
+        district: input.district,
+        surfaceArea: input.landArea,
+        buildingArea: input.buildingArea,
+        bed: input.bed,
+        bath: input.bath,
+        carport: input.carport,
+      );
+    } on AuthFailure {
+      await AuthSession.clearLocalSession();
+      if (!mounted) return;
+      final c = context.colors;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Sesi telah berakhir. Silakan masuk kembali.'),
+          backgroundColor: c.danger,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      Navigator.pushNamed(context, AppRoutes.login);
+      return;
+    } on ValidationFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showValidationError(e.message);
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      showPredictionConnectionErrorDialog(
+        context: context,
+        errorMessage: e.toString(),
+        onUseOffline: () {
+          if (!mounted) return;
+          _openResult(buildOfflinePrediction(input));
+        },
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    _openResult(resultData);
+  }
+
+  /// Simpan ke riwayat lokal lalu buka halaman hasil.
+  void _openResult(PredictionResultData data) {
+    HistoryBottomSheet.addRecord(
+      type: 'prediksi',
+      location: '${data.city} - ${data.district}',
+      result: data.midPrice,
+      remoteId: data.predictionId,
+      bed: data.bedrooms,
+      bath: data.bathrooms,
+      carport: data.garage,
+      surfaceArea: data.landArea.toDouble(),
+      buildingArea: data.buildingArea.toDouble(),
+      modelVersion: data.modelVersion,
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ResultPage(data: data, autoSaved: true)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text('Estimasi Harga', style: AppTypography.sectionHeader),
-        centerTitle: true,
-      ),
+      backgroundColor: c.canvas,
+      appBar: const HousePriceAppBar(title: 'Estimasi Harga'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSizes.base),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
             Text(
               'Estimasi Biaya Properti',
-              style: AppTypography.headlineBold,
+              style: AppTypography.headlineBold.copyWith(color: c.textPrimary),
             ),
             const SizedBox(height: AppSizes.xs),
             Text(
-              'Masukkan spesifikasi properti untuk mendapatkan estimasi harga pasar dari model Machine Learning',
-              style: AppTypography.bodySmall,
+              'Masukkan spesifikasi properti untuk mendapatkan estimasi harga pasar dari model Machine Learning.',
+              style: AppTypography.bodySmall.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: AppSizes.lg),
-
-            // ── Seksi 1: Wilayah & Lokasi ──────────────────────────────────
-            SectionCard(
-              icon: Icons.location_on_rounded,
-              title: 'Wilayah & Lokasi',
-              badge: 'DKI Jakarta',
-              children: [
-                _buildDropdown(
-                  label: 'Kota Administrasi',
-                  hint: 'Pilih kota',
-                  value: _selectedKota,
-                  items: _kotaOptions,
-                  icon: Icons.location_city_rounded,
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedKota = val;
-                      _selectedKecamatan = null;
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSizes.md),
-                _buildDropdown(
-                  label: 'Kecamatan',
-                  hint: _selectedKota == null
-                      ? 'Pilih kota terlebih dahulu'
-                      : 'Pilih kecamatan',
-                  value: _selectedKecamatan,
-                  items: _selectedKota != null
-                      ? _kecamatanMap[_selectedKota]!
-                      : [],
-                  icon: Icons.map_rounded,
-                  onChanged: _selectedKota != null
-                      ? (val) => setState(() => _selectedKecamatan = val)
-                      : null,
-                ),
-              ],
-            ),
-
-            // ── Seksi 2: Tata Ruang, Kamar & Garasi ────────────────────────
-            SectionCard(
-              icon: Icons.grid_view_rounded,
-              title: 'Tata Ruang & Fasilitas',
-              badge: 'Spesifikasi',
-              children: [
-                const CustomTextField(
-                  label: 'Jumlah Kamar Tidur',
-                  hint: 'Contoh: 3',
-                  prefixIcon: Icons.bed_rounded,
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: AppSizes.md),
-                const CustomTextField(
-                  label: 'Jumlah Kamar Mandi',
-                  hint: 'Contoh: 2',
-                  prefixIcon: Icons.shower_rounded,
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: AppSizes.md),
-                const CustomTextField(
-                  label: 'Kapasitas Garasi / Carport',
-                  hint: 'Contoh: 1',
-                  prefixIcon: Icons.directions_car_rounded,
-                  keyboardType: TextInputType.number,
-                ),
-              ],
-            ),
-
-            // ── Seksi 3: Dimensi Luas ──────────────────────────────────────
-            SectionCard(
-              icon: Icons.square_foot_rounded,
-              title: 'Dimensi Luas',
-              badge: 'Metric (m²)',
-              children: [
-                const CustomTextField(
-                  label: 'Luas Tanah',
-                  hint: 'Contoh: 140',
-                  prefixIcon: Icons.crop_landscape_rounded,
-                  suffixText: 'm²',
-                  helperText: 'Min. 30 m²',
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: AppSizes.md),
-                const CustomTextField(
-                  label: 'Luas Bangunan',
-                  hint: 'Contoh: 120',
-                  prefixIcon: Icons.home_rounded,
-                  suffixText: 'm²',
-                  helperText: 'Akumulasi seluruh lantai',
-                  keyboardType: TextInputType.number,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSizes.sm),
-
-            // ── Tombol CTA ─────────────────────────────────────────────────
+            PropertySpecificationFormFields(controller: _spec),
+            const SizedBox(height: AppSizes.lg),
             GradientButton(
-              text: 'Prediksi Harga',
-              icon: Icons.auto_awesome_rounded,
-              onPressed: () {
-                final location = (_selectedKota != null && _selectedKecamatan != null)
-                    ? '$_selectedKota - $_selectedKecamatan'
-                    : (_selectedKota ?? 'Jakarta Selatan - Kebayoran Baru');
-                HistoryBottomSheet.addRecord(
-                  type: 'prediksi',
-                  location: location,
-                  result: 2650000000,
-                );
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const ResultPage(),
-                  ),
-                );
-              },
+              semanticsId: 'predict_submit_button',
+              text: _isLoading ? 'Menghitung Estimasi...' : 'Prediksi Harga',
+              icon: _isLoading ? null : Icons.analytics_rounded,
+              onPressed: _isLoading ? null : _handlePredict,
             ),
-
             const SizedBox(height: AppSizes.xxl),
           ],
         ),
       ),
-    );
-  }
-
-  /// Builder dropdown dalam container bergaya input surface.
-  Widget _buildDropdown({
-    required String label,
-    required String hint,
-    required String? value,
-    required List<String> items,
-    required IconData icon,
-    ValueChanged<String?>? onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTypography.caption.copyWith(
-          color: AppColors.textSecondary,
-          fontWeight: FontWeight.w600,
-        )),
-        const SizedBox(height: AppSizes.xs),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSizes.md),
-          decoration: BoxDecoration(
-            color: AppColors.inputSurface,
-            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: value,
-              hint: Row(
-                children: [
-                  Icon(icon, size: AppSizes.iconMd, color: AppColors.textHint),
-                  const SizedBox(width: AppSizes.sm),
-                  Text(hint, style: AppTypography.bodyRegular.copyWith(
-                    color: AppColors.textHint,
-                  )),
-                ],
-              ),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textHint),
-              dropdownColor: AppColors.cardBackground,
-              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              style: AppTypography.inputContent,
-              items: items.map((item) => DropdownMenuItem(
-                value: item,
-                child: Row(
-                  children: [
-                    Icon(icon, size: AppSizes.iconMd, color: AppColors.primaryBlue),
-                    const SizedBox(width: AppSizes.sm),
-                    Text(item),
-                  ],
-                ),
-              )).toList(),
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

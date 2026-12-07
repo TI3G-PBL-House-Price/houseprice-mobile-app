@@ -7,10 +7,13 @@ import 'features/home/presentation/pages/home_page.dart';
 import 'features/kpr/presentation/pages/kpr_form_page.dart';
 import 'features/kpr/presentation/pages/kpr_result_page.dart';
 import 'features/navigation/presentation/pages/main_navigation_page.dart';
+import 'features/notification/presentation/pages/notification_page.dart';
 import 'features/onboarding/presentation/pages/onboarding_page.dart';
 import 'features/onboarding/presentation/pages/splash_page.dart';
+import 'features/prediction/presentation/pages/cek_kewajaran_page.dart';
 import 'features/prediction/presentation/pages/predict_form_page.dart';
 import 'features/prediction/presentation/pages/result_page.dart';
+import 'features/profile/presentation/pages/profile_page.dart';
 
 /// Konfigurasi rute & navigasi aplikasi HousePrice.
 /// Tampilan awal aplikasi tetap mempertahankan MainNavigation dengan BottomNavigationBar.
@@ -24,8 +27,11 @@ class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String home = '/home';
+  static const String notification = '/notification';
+  static const String profile = '/profile';
   static const String predictForm = '/predict-form';
   static const String predictResult = '/predict-result';
+  static const String cekKewajaran = '/cek-kewajaran';
   static const String kprForm = '/kpr-form';
   static const String kprResult = '/kpr-result';
 
@@ -43,8 +49,11 @@ class AppRoutes {
   /// Seluruh builder halaman yang terdaftar di dalam aplikasi
   static Map<String, WidgetBuilder> get allRoutes => {
     ...publicRoutes,
+    notification: (_) => const NotificationPage(),
+    profile: (_) => const ProfilePage(),
     predictForm: (_) => const PredictFormPage(),
     predictResult: (_) => const ResultPage(),
+    cekKewajaran: (_) => const CekKewajaranPage(showBackButton: true),
     kprForm: (_) => const KprFormPage(),
     kprResult: (_) => const KprResultPage(),
   };

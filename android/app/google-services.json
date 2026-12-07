@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "799716822904",
+    "project_id": "houseprice-b59a5",
+    "storage_bucket": "houseprice-b59a5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:799716822904:android:f998e44af0ac6d4ab5028d",
+        "android_client_info": {
+          "package_name": "com.ti3g.houseprice.houseprice_mobile_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJqyBc-MxVaECRYLdQvvUxl90NQUdnxWM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

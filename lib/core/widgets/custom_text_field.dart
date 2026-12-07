@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
 import '../constants/app_typography.dart';
+import '../theme/app_color_palette.dart';
 
-/// Form field rounded abu-abu dengan prefix icon.
+/// Form field rounded dengan prefix icon dan adaptasi tema Light/Dark.
 /// Referensi: design-system.md § 3 – Form & Penataan Kartu
 class CustomTextField extends StatelessWidget {
   const CustomTextField({
@@ -18,6 +18,7 @@ class CustomTextField extends StatelessWidget {
     this.controller,
     this.readOnly = false,
     this.onTap,
+    this.semanticsId,
   });
 
   final String label;
@@ -29,46 +30,50 @@ class CustomTextField extends StatelessWidget {
   final TextEditingController? controller;
   final bool readOnly;
   final VoidCallback? onTap;
+  final String? semanticsId;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Label
-        Text(label, style: AppTypography.caption.copyWith(
-          color: AppColors.textSecondary,
-          fontWeight: FontWeight.w600,
-        )),
+        Text(
+          label,
+          style: AppTypography.caption.copyWith(
+            color: c.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         const SizedBox(height: AppSizes.xs),
-
-        // Field
-        TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          readOnly: readOnly,
-          onTap: onTap,
-          style: AppTypography.inputContent,
-          decoration: InputDecoration(
-            hintText: hint,
-            prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, size: AppSizes.iconMd, color: AppColors.textHint)
-                : null,
-            suffixText: suffixText,
-            suffixStyle: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
+        Semantics(
+          identifier: semanticsId,
+          child: TextField(
+            controller: controller,
+            keyboardType: keyboardType,
+            readOnly: readOnly,
+            onTap: onTap,
+            style: AppTypography.inputContent.copyWith(color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              prefixIcon: prefixIcon != null
+                  ? Icon(prefixIcon, size: AppSizes.iconMd, color: c.textHint)
+                  : null,
+              suffixText: suffixText,
+              suffixStyle: AppTypography.caption.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
-
-        // Helper text
         if (helperText != null) ...[
           const SizedBox(height: AppSizes.xs),
           Text(
             helperText!,
             style: AppTypography.captionSmall.copyWith(
-              color: AppColors.textHint,
+              color: c.textHint,
             ),
           ),
         ],

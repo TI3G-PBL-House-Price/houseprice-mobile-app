@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/validators/app_validators.dart';
 import '../../../../core/widgets/gradient_button.dart';
 import '../../../../routes.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 
-/// Halaman Masuk Akun / Login (Dengan Akun Demo untuk Testing).
+/// Halaman Masuk Akun / Login.
 /// Referensi: docs/docs/design-system.md § 3C & docs/docs/testing.md § 2A
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -24,8 +25,7 @@ class _LoginPageState extends State<LoginPage> {
 
   String? _emailError;
   String? _passwordError;
-
-  final RegExp _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -38,14 +38,8 @@ class _LoginPageState extends State<LoginPage> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    String? emailErr;
+    final emailErr = AppValidators.validateEmail(email);
     String? passwordErr;
-
-    if (email.isEmpty) {
-      emailErr = 'Email tidak boleh kosong';
-    } else if (!_emailRegex.hasMatch(email)) {
-      emailErr = 'Format alamat email tidak valid';
-    }
 
     if (password.isEmpty) {
       passwordErr = 'Kata sandi tidak boleh kosong';
@@ -61,50 +55,64 @@ class _LoginPageState extends State<LoginPage> {
     return emailErr == null && passwordErr == null;
   }
 
-  void _handleLogin() {
-    if (_validateForm()) {
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
+  Future<void> _handleLogin() async {
+    if (!_validateForm()) return;
 
-      final errorMsg = AuthSession.login(email, password);
-      if (errorMsg == null) {
-        ScaffoldMessenger.of(context).removeCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Login berhasil! Selamat datang, ${AuthSession.currentUserName ?? email}.',
-            ),
-            backgroundColor: AppColors.successGreen,
-            duration: const Duration(seconds: 2),
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    setState(() => _isLoading = true);
+
+    String? errorMsg;
+    if (AuthSession.isTestMode) {
+      errorMsg = AuthSession.login(email, password);
+    } else {
+      errorMsg = await AuthSession.loginWithBackend(email, password);
+    }
+
+    if (!mounted) return;
+    final c = context.colors;
+    setState(() => _isLoading = false);
+
+    if (errorMsg == null) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Login berhasil! Selamat datang, ${AuthSession.currentUserName ?? email}.',
           ),
-        );
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
-        } else {
-          Navigator.pushReplacementNamed(context, AppRoutes.landing);
-        }
+          backgroundColor: c.success,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
       } else {
-        ScaffoldMessenger.of(context).removeCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: AppColors.alertRed,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        Navigator.pushReplacementNamed(context, AppRoutes.landing);
       }
+    } else {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMsg),
+          backgroundColor: c.danger,
+          duration: const Duration(seconds: 3),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
           onPressed: () {
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
@@ -121,32 +129,34 @@ class _LoginPageState extends State<LoginPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header
                 const AuthHeader(
                   title: 'Selamat Datang',
-                  subtitle: 'Masuk ke akun HousePrice Anda untuk mengakses seluruh fitur estimasi dan simulasi',
+                  subtitle:
+                      'Masuk ke akun HousePrice Anda untuk mengakses seluruh fitur estimasi dan simulasi',
                 ),
                 const SizedBox(height: AppSizes.xxl),
-
-                // Form Container
                 Container(
                   padding: const EdgeInsets.all(AppSizes.xl),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
+                    color: c.surface,
                     borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryNavy.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(color: c.border),
+                    boxShadow: c.isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: const Color(0xFF0B192E)
+                                  .withValues(alpha: 0.05),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Field Email
                       AuthTextField(
+                        semanticsId: 'login_email_input',
                         label: 'Alamat Email',
                         hint: 'nama@domain.com',
                         prefixIcon: Icons.email_outlined,
@@ -160,9 +170,8 @@ class _LoginPageState extends State<LoginPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Kata Sandi
                       AuthTextField(
+                        semanticsId: 'login_password_input',
                         label: 'Kata Sandi',
                         hint: 'Minimal 8 karakter',
                         prefixIcon: Icons.lock_outline,
@@ -176,35 +185,41 @@ class _LoginPageState extends State<LoginPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.xl),
-
-                      // Tombol Masuk CTA
                       GradientButton(
-                        text: 'Masuk ke Akun',
-                        icon: Icons.login_rounded,
-                        onPressed: _handleLogin,
+                        semanticsId: 'login_submit_button',
+                        text: _isLoading ? 'Memverifikasi...' : 'Masuk ke Akun',
+                        icon: _isLoading ? null : Icons.login_rounded,
+                        onPressed: _isLoading ? null : _handleLogin,
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSizes.xl),
-
-                // Footer link ke Register
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Belum punya akun? ',
-                      style: AppTypography.bodyRegular,
+                      style: AppTypography.bodyRegular.copyWith(
+                        color: c.textSecondary,
+                      ),
                     ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.pushReplacementNamed(context, AppRoutes.register);
-                      },
-                      child: Text(
-                        'Daftar Sekarang',
-                        style: AppTypography.inputContent.copyWith(
-                          color: AppColors.primaryBlue,
-                          fontWeight: FontWeight.w700,
+                    Semantics(
+                      identifier: 'login_register_link',
+                      button: true,
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.pushReplacementNamed(
+                            context,
+                            AppRoutes.register,
+                          );
+                        },
+                        child: Text(
+                          'Daftar Sekarang',
+                          style: AppTypography.inputContent.copyWith(
+                            color: c.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),

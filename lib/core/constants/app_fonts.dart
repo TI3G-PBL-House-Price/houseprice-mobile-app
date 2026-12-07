@@ -11,40 +11,36 @@ class AppFonts {
   /// Nama family font resmi aplikasi
   static const String fontFamily = 'Plus Jakarta Sans';
 
-  /// Display Nominal – 30sp / ExtraBold (w800)
-  /// Digunakan untuk angka cicilan per bulan dan nominal hasil prediksi.
+  /// Display Nominal – 30sp / ExtraBold (w800) dengan tabular figures.
+  /// Warna mengikuti Theme onSurface secara default agar kompatibel dengan Dark Mode.
   static TextStyle displayNominal = GoogleFonts.plusJakartaSans(
     fontSize: 30,
     fontWeight: FontWeight.w800,
-    color: AppColors.textPrimary,
+    letterSpacing: -0.5,
+    fontFeatures: const [FontFeature.tabularFigures()],
   );
 
   /// Headline Bold – 22sp / Bold (w700)
-  /// Digunakan untuk judul layar utama ("Selamat Datang", "Estimasi Biaya Properti", dll).
   static TextStyle headlineBold = GoogleFonts.plusJakartaSans(
     fontSize: 22,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
+    letterSpacing: -0.3,
   );
 
   /// Section Header – 16sp / Bold (w700)
-  /// Digunakan untuk judul seksi form ("Wilayah & Lokasi", "Informasi Akun").
   static TextStyle sectionHeader = GoogleFonts.plusJakartaSans(
     fontSize: 16,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
+    letterSpacing: -0.1,
   );
 
   /// Input Content – 15sp / SemiBold (w600)
-  /// Digunakan untuk teks di dalam input box, dropdown, dan form auth.
   static TextStyle inputContent = GoogleFonts.plusJakartaSans(
     fontSize: 15,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
   );
 
   /// Body Regular – 14sp / Regular (w400)
-  /// Digunakan untuk deskripsi umum, penjelasan onboarding, dan subteks.
   static TextStyle bodyRegular = GoogleFonts.plusJakartaSans(
     fontSize: 14,
     fontWeight: FontWeight.w400,
@@ -52,7 +48,6 @@ class AppFonts {
   );
 
   /// Body Small – 13sp / Regular (w400)
-  /// Digunakan untuk paragraf sekunder kartu dan info panduan.
   static TextStyle bodySmall = GoogleFonts.plusJakartaSans(
     fontSize: 13,
     fontWeight: FontWeight.w400,
@@ -60,7 +55,6 @@ class AppFonts {
   );
 
   /// Caption & Units – 12sp / Medium (w500)
-  /// Digunakan untuk penanda satuan (m², Tahun), lencana pil status, dan teks disclaimer.
   static TextStyle caption = GoogleFonts.plusJakartaSans(
     fontSize: 12,
     fontWeight: FontWeight.w500,
@@ -68,7 +62,6 @@ class AppFonts {
   );
 
   /// Caption kecil – 11sp / Medium (w500)
-  /// Digunakan untuk stempel waktu, penanda unit kecil, dan subtext validasi.
   static TextStyle captionSmall = GoogleFonts.plusJakartaSans(
     fontSize: 11,
     fontWeight: FontWeight.w500,

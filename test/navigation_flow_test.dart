@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:houseprice_mobile_app/core/session/auth_session.dart';
+import 'package:houseprice_mobile_app/features/history/data/history_storage.dart';
 import 'package:houseprice_mobile_app/features/history/presentation/widgets/history_bottom_sheet.dart';
 import 'package:houseprice_mobile_app/features/kpr/presentation/pages/kpr_result_page.dart';
 import 'package:houseprice_mobile_app/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -12,6 +14,10 @@ import 'package:houseprice_mobile_app/routes.dart';
 void main() {
   group('Navigation Flow Tests (Splash -> Carousel -> Landing -> Login)', () {
     testWidgets('1. Splash Page renders logo, title, and loading indicator', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      AuthSession.isLoggedIn = false;
+      AuthSession.token = null;
+
       await tester.pumpWidget(
         const HousePriceApp(initialRoute: AppRoutes.splash),
       );
@@ -64,17 +70,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify bottom menu bar and tabs
+      // Verify 5-tab bottom menu bar and tabs
       expect(find.byType(BottomNavigationBar), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Estimasi'), findsOneWidget);
+      expect(find.text('Kewajaran'), findsOneWidget);
       expect(find.text('KPR'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
 
-      // Verify public information accessible without login
+      // Verify public information and quick access cards accessible without login
       expect(find.text('HousePrice'), findsOneWidget);
       expect(find.text('DKI Jakarta'), findsOneWidget);
+      expect(find.text('Akses Cepat'), findsOneWidget);
+      expect(find.text('Prediksi Harga'), findsOneWidget);
+      expect(find.text('Cek Kewajaran'), findsOneWidget);
       expect(find.text('Statistik Wilayah'), findsOneWidget);
       expect(find.text('Rata-rata harga per kota administrasi'), findsOneWidget);
+    });
+
+    testWidgets('3b. Onboarding CTA routes guest directly to public MainNavigationPage', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      AuthSession.isLoggedIn = false;
+      AuthSession.token = null;
+
+      await tester.pumpWidget(
+        const HousePriceApp(initialRoute: AppRoutes.onboarding),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomNavigationBar), findsOneWidget);
+      expect(find.text('HousePrice'), findsOneWidget);
+      expect(find.text('DKI Jakarta'), findsOneWidget);
     });
 
     testWidgets('4. Tapping Prediksi (Estimasi) on Landing Page redirects unauthenticated user to Login', (WidgetTester tester) async {
@@ -164,7 +200,7 @@ void main() {
       expect(find.text('Masuk ke Akun'), findsOneWidget);
     });
 
-    testWidgets('8. History bottom sheet opens safely when user is authenticated', (WidgetTester tester) async {
+    testWidgets('8. History bottom sheet opens safely when user is authenticated with empty state', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -172,7 +208,12 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      SharedPreferences.setMockInitialValues({});
+      AuthSession.currentUserId = 'user-test-8';
+      AuthSession.currentUserEmail = 'user8@example.com';
+      AuthSession.token = 'mock_token_8';
       AuthSession.isLoggedIn = true;
+      await HistoryBottomSheet.resetHistory();
 
       await tester.pumpWidget(
         const HousePriceApp(initialRoute: AppRoutes.landing),
@@ -183,15 +224,15 @@ void main() {
       await tester.tap(find.byTooltip('Riwayat'));
       await tester.pumpAndSettle();
 
-      // Verify HistoryBottomSheet renders properly without throwing LocaleDataException
+      // Verify clean empty state (no hardcoded seed data)
       expect(find.text('Riwayat Kalkulasi'), findsOneWidget);
-      expect(find.text('3 catatan tersimpan'), findsOneWidget);
-      expect(find.text('Jakarta Selatan - Kebayoran Baru'), findsOneWidget);
-      expect(find.text('Simulasi KPR - 20 Tahun'), findsOneWidget);
-      expect(find.text('Jakarta Pusat - Menteng'), findsOneWidget);
+      expect(find.text('0 catatan tersimpan'), findsOneWidget);
+      expect(find.text('Belum ada riwayat'), findsOneWidget);
+
+      await HistoryBottomSheet.resetHistory();
     });
 
-    testWidgets('9. ResultPage has only "Hitung Ulang" button (no "Simpan" or "Bagikan Estimasi Nilai")', (WidgetTester tester) async {
+    testWidgets('9. ResultPage has only "Hitung Ulang" button (no "Simpan" and "Bagikan Estimasi Nilai")', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ResultPage(),
@@ -199,10 +240,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify 'Hitung Ulang' exists
+      // Verify action buttons sesuai desain Figma
       expect(find.text('Hitung Ulang'), findsOneWidget);
-
-      // Verify 'Simpan' and 'Bagikan Estimasi Nilai' are removed
       expect(find.text('Simpan'), findsNothing);
       expect(find.text('Bagikan Estimasi Nilai'), findsNothing);
     });
@@ -222,24 +261,32 @@ void main() {
       expect(find.text('Simpan Hasil Simulasi ke Riwayat'), findsNothing);
     });
 
-    testWidgets('11. Submitting Predict and KPR calculations automatically adds records to history', (WidgetTester tester) async {
-      HistoryBottomSheet.resetHistory();
+    testWidgets('11. Submitting Predict and KPR calculations adds isolated per-account records', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      AuthSession.currentUserId = 'user-test-11a';
+      AuthSession.currentUserEmail = 'user11a@example.com';
+      AuthSession.token = 'mock_token_11a';
+      AuthSession.isLoggedIn = true;
 
-      // Submit prediction
-      HistoryBottomSheet.addRecord(
+      await HistoryBottomSheet.resetHistory();
+
+      // Submit prediction with BE-04 specs
+      await HistoryBottomSheet.addRecord(
         type: 'prediksi',
         location: 'Jakarta Barat - Kebon Jeruk',
         result: 3200000000,
+        surfaceArea: 120,
+        buildingArea: 90,
+        bed: 3,
+        bath: 2,
       );
 
       // Submit KPR
-      HistoryBottomSheet.addRecord(
+      await HistoryBottomSheet.addRecord(
         type: 'kpr',
         location: 'Simulasi KPR - 15 Tahun',
         result: 9500000,
       );
-
-      AuthSession.isLoggedIn = true;
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -250,13 +297,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Should have 5 records now (3 initial + 2 new)
-      expect(find.text('5 catatan tersimpan'), findsOneWidget);
+      // Should have exactly 2 records for User A (no seed leakage)
+      expect(find.text('2 catatan tersimpan'), findsOneWidget);
       expect(find.text('Jakarta Barat - Kebon Jeruk'), findsOneWidget);
       expect(find.text('Simulasi KPR - 15 Tahun'), findsOneWidget);
 
-      // Clean up for other tests
-      HistoryBottomSheet.resetHistory();
+      // Switching to User B isolates records cleanly
+      AuthSession.currentUserId = 'user-test-11b';
+      AuthSession.currentUserEmail = 'user11b@example.com';
+      await HistoryStorage.load();
+      expect(HistoryStorage.records, isEmpty);
+
+      // Restore & clean up User A for other tests
+      AuthSession.currentUserId = 'user-test-11a';
+      AuthSession.currentUserEmail = 'user11a@example.com';
+      await HistoryBottomSheet.resetHistory();
     });
   });
 }

@@ -1,14 +1,18 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
+import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/widgets/house_price_logo.dart';
 import '../../../../routes.dart';
 
 /// Layar Pembuka / Splash Screen.
-/// Referensi: docs/docs/design-system.md § 3A – Splash & Onboarding Screen
-/// Menampilkan logo HousePrice 120x120 dp terpusat vertikal dan indikator pemuatan Electric Blue.
+/// Menampilkan logo HousePrice selama 3 detik,
+/// kemudian memeriksa session dan status onboarding.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -17,7 +21,10 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
+  static const String _onboardingKey = 'has_seen_onboarding';
+
   Timer? _timer;
+  bool _isNavigating = false;
 
   @override
   void initState() {
@@ -26,11 +33,45 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   void _startTimer() {
-    _timer = Timer(const Duration(seconds: 2), () {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, AppRoutes.onboarding);
-      }
+    _timer = Timer(const Duration(seconds: 3), () {
+      _checkSessionAndNavigate();
     });
+  }
+
+  Future<void> _checkSessionAndNavigate() async {
+    if (!mounted || _isNavigating) return;
+
+    _isNavigating = true;
+
+    String destination;
+
+    try {
+      await AuthSession.init();
+
+      if (AuthSession.token != null &&
+          AuthSession.token!.isNotEmpty &&
+          AuthSession.isLoggedIn) {
+        final isValid = await AuthSession.verifySession();
+
+        if (isValid) {
+          destination = AppRoutes.main;
+        } else {
+          final prefs = await SharedPreferences.getInstance();
+          final hasSeenOnboarding = prefs.getBool(_onboardingKey) ?? false;
+          destination =
+              hasSeenOnboarding ? AppRoutes.main : AppRoutes.onboarding;
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final hasSeenOnboarding = prefs.getBool(_onboardingKey) ?? false;
+        destination = hasSeenOnboarding ? AppRoutes.main : AppRoutes.onboarding;
+      }
+    } catch (_) {
+      destination = AppRoutes.main;
+    }
+
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, destination);
   }
 
   @override
@@ -41,64 +82,37 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       body: SafeArea(
         child: Stack(
           children: [
-            // Konten Tengah Vertikal
             Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Logo HousePrice 120x120 dp
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryBlue.withValues(alpha: 0.35),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.house_rounded,
-                        size: 64,
-                        color: AppColors.white,
-                      ),
-                    ),
-                  ),
+                  const HousePriceLogo(size: 104),
                   const SizedBox(height: AppSizes.xl),
-
-                  // Nama Aplikasi
                   Text(
                     'HousePrice',
                     style: AppTypography.displayNominal.copyWith(
-                      color: AppColors.primaryNavy,
+                      color: c.textPrimary,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: AppSizes.xs),
-
-                  // Tagline
                   Text(
                     'Solusi Cerdas Valuasi Properti',
                     style: AppTypography.bodyRegular.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-
-            // Indikator Pemuatan di Bagian Bawah
             Positioned(
               left: 0,
               right: 0,
@@ -106,19 +120,19 @@ class _SplashPageState extends State<SplashPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 24,
                     height: 24,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                     ),
                   ),
                   const SizedBox(height: AppSizes.md),
                   Text(
                     'Memuat sistem...',
                     style: AppTypography.captionSmall.copyWith(
-                      color: AppColors.textHint,
+                      color: c.textHint,
                     ),
                   ),
                 ],

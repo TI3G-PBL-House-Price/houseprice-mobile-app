@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
 import '../constants/app_typography.dart';
+import '../theme/app_color_palette.dart';
 
 /// Tipe status evaluasi harga / KPR.
 enum StatusType { murah, wajar, mahal }
 
-/// Lencana pil status (Murah / Wajar / Mahal).
+/// Lencana pil status (Murah / Wajar / Mahal) yang adaptif untuk Light & Dark Mode.
 /// Referensi: design-system.md § 1B – Indikator Status & Semantik
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
@@ -19,25 +19,25 @@ class StatusBadge extends StatelessWidget {
   final StatusType type;
   final String label;
 
-  Color get _backgroundColor {
+  Color _backgroundColor(AppColorPalette c) {
     switch (type) {
       case StatusType.murah:
-        return AppColors.successGreenBg;
+        return c.successBg;
       case StatusType.wajar:
-        return AppColors.infoBlueBg;
+        return c.accentBg;
       case StatusType.mahal:
-        return AppColors.alertRedBg;
+        return c.dangerBg;
     }
   }
 
-  Color get _textColor {
+  Color _textColor(AppColorPalette c) {
     switch (type) {
       case StatusType.murah:
-        return AppColors.successGreen;
+        return c.success;
       case StatusType.wajar:
-        return AppColors.infoBlue;
+        return c.accent;
       case StatusType.mahal:
-        return AppColors.alertRed;
+        return c.danger;
     }
   }
 
@@ -54,24 +54,28 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = _textColor(c);
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSizes.md,
         vertical: AppSizes.xs + 2,
       ),
       decoration: BoxDecoration(
-        color: _backgroundColor,
+        color: _backgroundColor(c),
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        border: Border.all(color: fg.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_icon, size: AppSizes.iconSm, color: _textColor),
+          Icon(_icon, size: AppSizes.iconSm, color: fg),
           const SizedBox(width: AppSizes.xs),
           Text(
             label,
             style: AppTypography.caption.copyWith(
-              color: _textColor,
+              color: fg,
               fontWeight: FontWeight.w700,
             ),
           ),

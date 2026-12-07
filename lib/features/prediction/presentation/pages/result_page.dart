@@ -1,171 +1,243 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
-import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
 import '../../../../core/widgets/gradient_button.dart';
-import '../../../../core/widgets/status_badge.dart';
-import '../../../../routes.dart';
-import '../../../history/presentation/widgets/history_bottom_sheet.dart';
+import '../../../../core/widgets/house_price_app_bar.dart';
+import '../../data/prediction_result_data.dart';
 
-/// Layar Hasil Estimasi & Cek Kewajaran (FR-MOB-03 & FR-MOB-04).
-/// Referensi: design-system.md § 4A – Layar Hasil Estimasi
+/// Layar Hasil Estimasi Valuasi Properti (FR-MOB-03).
 class ResultPage extends StatelessWidget {
-  const ResultPage({super.key});
+  const ResultPage({
+    super.key,
+    this.data = PredictionResultData.sample,
+    this.autoSaved = false,
+  });
 
-  // ── Mock Data ──────────────────────────────────────────────────────────────
+  final PredictionResultData data;
+
+  /// Dipertahankan agar pemanggil lama tetap kompatibel. Hasil prediksi sudah
+  /// otomatis tersimpan ke riwayat oleh halaman pemanggil.
+  final bool autoSaved;
+
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
-  static const _mockLowerBound = 2450000000;
-  static const _mockUpperBound = 2800000000;
-  static const _mockAvgPerM2 = 18500000;
+  String _short(int v) {
+    if (v >= 1000000000) {
+      return 'Rp ${(v / 1000000000).toStringAsFixed(2).replaceAll('.', ',')} M';
+    }
+    if (v >= 1000000) {
+      return 'Rp ${(v / 1000000).toStringAsFixed(1).replaceAll('.', ',')} Jt';
+    }
+    return _full(v);
+  }
 
-  // Mock spesifikasi properti
-  static const _mockSpec = {
-    'Kota': 'Jakarta Selatan',
-    'Kecamatan': 'Kebayoran Baru',
-    'Luas Tanah': '140 m²',
-    'Luas Bangunan': '120 m²',
-    'Kamar Tidur': '3',
-    'Kamar Mandi': '2',
-  };
+  String _full(int v) => 'Rp ${_currencyFormat.format(v)}';
+
+  String _perM2(int v) =>
+      'Rp ${(v / 1000000).toStringAsFixed(1).replaceAll('.', ',')} Jt / m\u00B2';
+
+  BoxDecoration _cardDecoration(AppColorPalette c) {
+    return BoxDecoration(
+      color: c.surface,
+      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+      border: Border.all(color: c.border),
+      boxShadow: c.isDark
+          ? null
+          : [
+              BoxShadow(
+                color: const Color(0xFF0B192E).withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Hasil Valuasi Properti',
-          style: AppTypography.sectionHeader,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.textSecondary),
-            tooltip: 'Riwayat',
-            onPressed: () {
-              HistoryBottomSheet.show(context);
-            },
-          ),
-          if (!AuthSession.isLoggedIn)
-            TextButton.icon(
-              icon: const Icon(Icons.login_rounded, size: 18, color: AppColors.primaryBlue),
-              label: Text(
-                'Masuk',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.primaryBlue,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
-            ),
-          const SizedBox(width: AppSizes.xs),
-        ],
+      backgroundColor: c.canvas,
+      appBar: const HousePriceAppBar(
+        title: 'Hasil Valuasi Properti',
+        showBackButton: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSizes.base),
-        child: Column(
-          children: [
-            // ── CARD 1: Estimasi Nilai Pasar ──────────────────────────────
-            _buildEstimationCard(),
-            const SizedBox(height: AppSizes.base),
-
-            // ── CARD 2: Cek Kewajaran Harga ──────────────────────────────
-            _buildFairnessCard(),
-            const SizedBox(height: AppSizes.base),
-
-            // ── CARD 3: Ringkasan Spesifikasi ────────────────────────────
-            _buildSpecCard(),
-            const SizedBox(height: AppSizes.lg),
-
-            // ── Action Button: Hitung Ulang ────────────────────────────────
-            GradientButton(
-              text: 'Hitung Ulang',
-              icon: Icons.refresh_rounded,
-              onPressed: () => Navigator.pop(context),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSizes.base),
+              child: Column(
+                children: [
+                  _buildEstimationCard(c, data),
+                  const SizedBox(height: AppSizes.base),
+                  _buildDataCard(context, c, data),
+                  const SizedBox(height: AppSizes.base),
+                ],
+              ),
             ),
-            const SizedBox(height: AppSizes.xxl),
-          ],
-        ),
+          ),
+          _buildActions(context, c),
+        ],
       ),
     );
   }
 
   /// CARD 1: Estimasi Nilai Pasar
-  Widget _buildEstimationCard() {
+  Widget _buildEstimationCard(AppColorPalette c, PredictionResultData d) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSizes.xl),
-      decoration: BoxDecoration(
-        color: AppColors.primaryNavy,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.30),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration(c),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Rentang Harga Pasar Wajar',
-            style: AppTypography.bodyRegular.copyWith(
-              color: AppColors.white.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: AppSizes.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                'Rp ${_currencyFormat.format(_mockLowerBound ~/ 1000000)} Jt',
-                style: AppTypography.headlineBold.copyWith(color: AppColors.white),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
-                child: Text(
-                  'sampai',
+          Padding(
+            padding: const EdgeInsets.all(AppSizes.base),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.bar_chart_rounded,
+                      size: 18,
+                      color: c.accent,
+                    ),
+                    const SizedBox(width: AppSizes.xs),
+                    Text(
+                      'ESTIMASI NILAI PASAR',
+                      style: AppTypography.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+                Divider(height: AppSizes.lg, color: c.border),
+                Text(
+                  'Rentang Harga Pasar Wajar',
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.white.withValues(alpha: 0.6),
+                    color: c.textSecondary,
                   ),
                 ),
-              ),
-              Text(
-                'Rp ${_currencyFormat.format(_mockUpperBound ~/ 1000000)} Jt',
-                style: AppTypography.headlineBold.copyWith(color: AppColors.white),
-              ),
-            ],
+                const SizedBox(height: AppSizes.sm),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: AppSizes.sm,
+                  children: [
+                    Text(
+                      _short(d.lowerBound),
+                      style: AppTypography.headlineBold.copyWith(
+                        color: c.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'sampai',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _short(d.upperBound),
+                      style: AppTypography.headlineBold.copyWith(
+                        color: c.accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSizes.xs),
+                Text(
+                  '(${_full(d.lowerBound)} - ${_full(d.upperBound)})',
+                  style: AppTypography.captionSmall.copyWith(
+                    color: c.textHint,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (d.predictedPrice != null && d.predictedPrice! > 0) ...[
+                  const SizedBox(height: AppSizes.xs),
+                  Text(
+                    'Estimasi Nilai Tengah: ${_full(d.midPrice)}',
+                    style: AppTypography.caption.copyWith(
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+                if (d.algorithm != null || d.modelVersion != null) ...[
+                  const SizedBox(height: AppSizes.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.sm,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.accentBg,
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.memory_rounded,
+                          size: 14,
+                          color: c.accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${d.algorithm ?? 'XGBoost'} '
+                          '(${d.modelVersion ?? 'v2.0.0'})'
+                          '${d.latencyMs != null ? ' • ${d.latencyMs}ms' : ''}',
+                          style: AppTypography.captionSmall.copyWith(
+                            color: c.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: AppSizes.base),
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.md,
-              vertical: AppSizes.sm,
+              horizontal: AppSizes.base,
+              vertical: AppSizes.md,
             ),
             decoration: BoxDecoration(
-              color: AppColors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+              color: c.surfaceMuted,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(AppSizes.radiusLg),
+              ),
+              border: Border(top: BorderSide(color: c.border)),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(Icons.straighten_rounded, size: 16, color: AppColors.white.withValues(alpha: 0.7)),
-                const SizedBox(width: AppSizes.xs),
                 Text(
-                  'Rata-rata: Rp ${_currencyFormat.format(_mockAvgPerM2 ~/ 1000000)} Jt / m²',
+                  'Harga Rata-Rata Bangunan',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+                Text(
+                  _perM2(d.avgPerM2),
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.white,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -176,155 +248,197 @@ class ResultPage extends StatelessWidget {
     );
   }
 
-  /// CARD 2: Cek Kewajaran Harga Penawaran
-  Widget _buildFairnessCard() {
+  /// CARD 2: Berdasarkan Data Properti
+  Widget _buildDataCard(
+    BuildContext context,
+    AppColorPalette c,
+    PredictionResultData d,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSizes.base),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration(c),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(AppSizes.sm),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-                ),
-                child: const Icon(Icons.price_check_rounded, size: 22, color: AppColors.primaryBlue),
+              Icon(
+                Icons.fact_check_rounded,
+                size: 22,
+                color: c.accent,
               ),
-              const SizedBox(width: AppSizes.md),
+              const SizedBox(width: AppSizes.sm),
               Expanded(
-                child: Text('Cek Kewajaran Harga', style: AppTypography.sectionHeader),
+                child: Text(
+                  'Berdasarkan Data Properti',
+                  style: AppTypography.sectionHeader.copyWith(
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Text(
+                  'Ubah',
+                  style: AppTypography.caption.copyWith(
+                    color: c.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSizes.md),
+          _InfoTile(
+            icon: Icons.location_city_rounded,
+            label: 'Kota',
+            value: d.city,
+          ),
+          const SizedBox(height: AppSizes.sm),
+          _InfoTile(
+            icon: Icons.location_on_rounded,
+            label: 'Kecamatan',
+            value: d.district,
+          ),
+          const SizedBox(height: AppSizes.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _InfoTile(
+                  icon: Icons.crop_landscape_rounded,
+                  label: 'Luas Tanah',
+                  value: '${d.landArea} m\u00B2',
+                ),
+              ),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: _InfoTile(
+                  icon: Icons.home_rounded,
+                  label: 'Luas Bangunan',
+                  value: '${d.buildingArea} m\u00B2',
+                ),
               ),
             ],
           ),
           const SizedBox(height: AppSizes.sm),
-          Text(
-            'Masukkan harga penawaran penjual untuk evaluasi',
-            style: AppTypography.bodySmall,
-          ),
-          const SizedBox(height: AppSizes.md),
-
-          // Input harga penawaran
-          TextField(
-            style: AppTypography.inputContent,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              hintText: 'Contoh: 2.500.000.000',
-              prefixIcon: const Icon(Icons.payments_rounded, color: AppColors.textHint),
-              prefixText: 'Rp  ',
-              prefixStyle: AppTypography.inputContent.copyWith(color: AppColors.primaryBlue),
-            ),
-          ),
-          const SizedBox(height: AppSizes.md),
-
-          // Tombol evaluasi
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.assessment_rounded, size: 18),
-              label: const Text('Evaluasi Kewajaran'),
-              onPressed: () {
-                // Evaluasi deviasi
-              },
-            ),
-          ),
-          const SizedBox(height: AppSizes.md),
-
-          // Status badge (mock: Wajar)
-          const Center(
-            child: StatusBadge(
-              type: StatusType.wajar,
-              label: 'Wajar / Sesuai Pasar (Deviasi 2%)',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// CARD 3: Ringkasan Spesifikasi Properti
-  Widget _buildSpecCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSizes.base),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(AppSizes.sm),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+              Expanded(
+                child: _InfoTile(
+                  icon: Icons.bed_rounded,
+                  label: 'Kamar Tidur',
+                  value: '${d.bedrooms} Kamar',
                 ),
-                child: const Icon(Icons.description_rounded, size: 22, color: AppColors.primaryBlue),
               ),
-              const SizedBox(width: AppSizes.md),
-              Text('Ringkasan Spesifikasi', style: AppTypography.sectionHeader),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: _InfoTile(
+                  icon: Icons.shower_rounded,
+                  label: 'Kamar Mandi',
+                  value: '${d.bathrooms} Kamar',
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: AppSizes.base),
-
-          // Grid spesifikasi
-          ..._buildSpecRows(),
+          const SizedBox(height: AppSizes.sm),
+          _InfoTile(
+            icon: Icons.directions_car_rounded,
+            label: 'Kapasitas Garasi',
+            value: '${d.garage} Mobil / Carport',
+          ),
         ],
       ),
     );
   }
 
-  List<Widget> _buildSpecRows() {
-    final entries = _mockSpec.entries.toList();
-    final List<Widget> rows = [];
-
-    for (var i = 0; i < entries.length; i += 2) {
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: AppSizes.md),
-        child: Row(
-          children: [
-            Expanded(child: _buildSpecItem(entries[i].key, entries[i].value)),
-            if (i + 1 < entries.length)
-              Expanded(child: _buildSpecItem(entries[i + 1].key, entries[i + 1].value)),
-          ],
+  /// Tombol aksi bawah: satu tombol "Hitung Ulang" (kembali ke form).
+  Widget _buildActions(BuildContext context, AppColorPalette c) {
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.base,
+        AppSizes.md,
+        AppSizes.base,
+        AppSizes.md,
+      ),
+      child: SafeArea(
+        top: false,
+        child: GradientButton(
+          text: 'Hitung Ulang',
+          icon: Icons.refresh_rounded,
+          onPressed: () => Navigator.pop(context),
         ),
-      ));
-    }
-    return rows;
+      ),
+    );
   }
+}
 
-  Widget _buildSpecItem(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTypography.caption),
-        const SizedBox(height: 2),
-        Text(value, style: AppTypography.inputContent),
-      ],
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSizes.sm),
+      decoration: BoxDecoration(
+        color: c.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSizes.sm),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+              border: Border.all(color: c.border),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: c.accent,
+            ),
+          ),
+          const SizedBox(width: AppSizes.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTypography.captionSmall.copyWith(color: c.textHint),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

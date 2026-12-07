@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/validators/app_validators.dart';
 import '../../../../core/widgets/gradient_button.dart';
 import '../../../../routes.dart';
 import '../widgets/auth_header.dart';
@@ -21,20 +22,24 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
 
   String? _nameError;
   String? _emailError;
+  String? _phoneError;
   String? _passwordError;
   String? _confirmPasswordError;
 
-  final RegExp _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+  bool _isLoading = false;
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -43,36 +48,28 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _validateForm() {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
     String? nameErr;
-    String? emailErr;
+    final emailErr = AppValidators.validateEmail(email);
+    final phoneErr = AppValidators.validatePhone(phone);
     String? passwordErr;
     String? confirmPasswordErr;
 
-    // Validasi Nama Lengkap (BVA: min 3 karakter, maks 100)
     if (name.isEmpty) {
       nameErr = 'Nama lengkap tidak boleh kosong';
     } else if (name.length < 3) {
       nameErr = 'Nama lengkap minimal 3 karakter';
     }
 
-    // Validasi Email (EP/BVA format baku)
-    if (email.isEmpty) {
-      emailErr = 'Email tidak boleh kosong';
-    } else if (!_emailRegex.hasMatch(email)) {
-      emailErr = 'Format alamat email tidak valid';
-    }
-
-    // Validasi Kata Sandi (BVA: min 8 karakter)
     if (password.isEmpty) {
       passwordErr = 'Kata sandi tidak boleh kosong';
     } else if (password.length < 8) {
       passwordErr = 'Kata sandi minimal 8 karakter';
     }
 
-    // Validasi Konfirmasi Kata Sandi
     if (confirmPassword.isEmpty) {
       confirmPasswordErr = 'Konfirmasi kata sandi tidak boleh kosong';
     } else if (confirmPassword != password) {
@@ -82,45 +79,88 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() {
       _nameError = nameErr;
       _emailError = emailErr;
+      _phoneError = phoneErr;
       _passwordError = passwordErr;
       _confirmPasswordError = confirmPasswordErr;
     });
 
     return nameErr == null &&
         emailErr == null &&
+        phoneErr == null &&
         passwordErr == null &&
         confirmPasswordErr == null;
   }
 
-  void _handleRegister() {
-    if (_validateForm()) {
-      final name = _nameController.text.trim();
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
+  Future<void> _handleRegister() async {
+    if (!_validateForm()) return;
 
-      AuthSession.register(name: name, email: email, password: password);
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
+    setState(() => _isLoading = true);
+
+    String? errorMsg;
+
+    if (AuthSession.isTestMode) {
+      AuthSession.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+    } else {
+      errorMsg = await AuthSession.registerWithBackend(
+        name: name,
+        email: email,
+        password: password,
+        confirmPassword: confirmPassword,
+        phoneNumber: phone.isEmpty ? null : phone,
+      );
+    }
+
+    if (!mounted) return;
+    final c = context.colors;
+    setState(() => _isLoading = false);
+
+    if (errorMsg != null) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Pendaftaran berhasil! Akun $email siap digunakan untuk login.'),
-          backgroundColor: AppColors.successGreen,
-          duration: const Duration(seconds: 2),
+          content: Text(errorMsg),
+          backgroundColor: c.danger,
+          duration: const Duration(seconds: 3),
         ),
       );
-      Navigator.pushReplacementNamed(context, AppRoutes.login);
+      return;
     }
+
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Pendaftaran berhasil! Akun $email siap digunakan untuk login.',
+        ),
+        backgroundColor: c.success,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    Navigator.pushReplacementNamed(context, AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
           onPressed: () {
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
@@ -137,32 +177,34 @@ class _RegisterPageState extends State<RegisterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header
                 const AuthHeader(
                   title: 'Buat Akun Baru',
-                  subtitle: 'Daftar sekarang untuk menyimpan riwayat estimasi dan simulasi KPR ke cloud',
+                  subtitle:
+                      'Daftar sekarang untuk menyimpan riwayat estimasi dan simulasi KPR ke cloud',
                 ),
                 const SizedBox(height: AppSizes.xxl),
-
-                // Form Container
                 Container(
                   padding: const EdgeInsets.all(AppSizes.xl),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
+                    color: c.surface,
                     borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryNavy.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(color: c.border),
+                    boxShadow: c.isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: const Color(0xFF0B192E)
+                                  .withValues(alpha: 0.05),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Field Nama Lengkap
                       AuthTextField(
+                        semanticsId: 'register_name_input',
                         label: 'Nama Lengkap',
                         hint: 'Contoh: Budi Santoso',
                         prefixIcon: Icons.person_outline_rounded,
@@ -176,9 +218,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Email
                       AuthTextField(
+                        semanticsId: 'register_email_input',
                         label: 'Alamat Email',
                         hint: 'nama@domain.com',
                         prefixIcon: Icons.email_outlined,
@@ -192,9 +233,23 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Kata Sandi
                       AuthTextField(
+                        semanticsId: 'register_phone_input',
+                        label: 'Nomor HP (Opsional)',
+                        hint: '08xxxxxxxxxx atau +628xxxxxxxxxx',
+                        prefixIcon: Icons.phone_outlined,
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        errorText: _phoneError,
+                        onChanged: (_) {
+                          if (_phoneError != null) {
+                            setState(() => _phoneError = null);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: AppSizes.base),
+                      AuthTextField(
+                        semanticsId: 'register_password_input',
                         label: 'Kata Sandi',
                         hint: 'Minimal 8 karakter',
                         prefixIcon: Icons.lock_outline,
@@ -208,9 +263,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.base),
-
-                      // Field Konfirmasi Kata Sandi
                       AuthTextField(
+                        semanticsId: 'register_confirm_password_input',
                         label: 'Konfirmasi Kata Sandi',
                         hint: 'Ulangi kata sandi Anda',
                         prefixIcon: Icons.lock_outline,
@@ -224,34 +278,40 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                       ),
                       const SizedBox(height: AppSizes.xl),
-
-                      // Tombol Daftar CTA
                       GradientButton(
-                        text: 'Daftar Akun Baru',
-                        icon: Icons.person_add_alt_1_rounded,
-                        onPressed: _handleRegister,
+                        semanticsId: 'register_submit_button',
+                        text: _isLoading
+                            ? 'Mendaftarkan...'
+                            : 'Daftar Akun Baru',
+                        icon: _isLoading
+                            ? null
+                            : Icons.person_add_alt_1_rounded,
+                        onPressed: _isLoading ? null : _handleRegister,
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSizes.xl),
-
-                // Footer link ke Login
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Sudah punya akun? ',
-                      style: AppTypography.bodyRegular,
+                      style: AppTypography.bodyRegular.copyWith(
+                        color: c.textSecondary,
+                      ),
                     ),
                     GestureDetector(
                       onTap: () {
-                        Navigator.pushReplacementNamed(context, AppRoutes.login);
+                        Navigator.pushReplacementNamed(
+                          context,
+                          AppRoutes.login,
+                        );
                       },
                       child: Text(
                         'Masuk di Sini',
                         style: AppTypography.inputContent.copyWith(
-                          color: AppColors.primaryBlue,
+                          color: c.accent,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

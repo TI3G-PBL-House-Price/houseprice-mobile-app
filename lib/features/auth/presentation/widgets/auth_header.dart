@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
+import '../../../../core/theme/app_color_palette.dart';
+import '../../../../core/widgets/house_price_logo.dart';
 
-/// Header visual modul autentikasi dengan icon brand dan headline teks.
+/// Header visual modul autentikasi dengan logo resmi dan headline teks.
 class AuthHeader extends StatelessWidget {
   const AuthHeader({
     super.key,
@@ -17,45 +18,21 @@ class AuthHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Brand Icon
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryBlue.withValues(alpha: 0.30),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.house_rounded,
-              color: AppColors.white,
-              size: 32,
-            ),
-          ),
-        ),
+        const HousePriceLogo(size: 56),
         const SizedBox(height: AppSizes.lg),
-
-        // Title
         Text(
           title,
-          style: AppTypography.headlineBold,
+          style: AppTypography.headlineBold.copyWith(color: c.textPrimary),
         ),
         const SizedBox(height: AppSizes.xs),
-
-        // Subtitle
         Text(
           subtitle,
-          style: AppTypography.bodyRegular,
+          style: AppTypography.bodyRegular.copyWith(color: c.textSecondary),
         ),
       ],
     );
