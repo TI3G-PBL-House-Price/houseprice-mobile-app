@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:houseprice_mobile_app/core/failures.dart';
 import 'package:houseprice_mobile_app/core/network/api_client.dart';
 import 'package:houseprice_mobile_app/core/network/api_constants.dart';
+import 'package:houseprice_mobile_app/core/notifications/push_notification_service.dart';
 import 'package:houseprice_mobile_app/core/session/auth_session.dart';
 import 'package:houseprice_mobile_app/features/history/data/history_record.dart';
 import 'package:houseprice_mobile_app/features/history/data/history_storage.dart';
@@ -303,6 +304,46 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Cek Kewajaran Harga'), findsWidgets);
         expect(find.text('Evaluasi Kewajaran'), findsOneWidget);
+      },
+    );
+
+    test(
+      'FCM: PushNotificationService safely no-ops in test mode and resolves target routes',
+      () async {
+        expect(AuthSession.isTestMode, isTrue);
+
+        var httpCallCount = 0;
+        ApiClient.client = MockClient((_) async {
+          httpCallCount++;
+          return http.Response('{}', 200);
+        });
+
+        AuthSession.isLoggedIn = true;
+        AuthSession.token = 'jwt_for_fcm_test';
+
+        await PushNotificationService.init();
+        await PushNotificationService.syncTokenWithBackend(
+          forceToken: 'fake-fcm-device-token',
+        );
+        PushNotificationService.resetSyncCache();
+
+        expect(httpCallCount, 0);
+        expect(
+          PushNotificationService.resolveTargetRoute({
+            'route': AppRoutes.notification,
+          }),
+          AppRoutes.notification,
+        );
+        expect(
+          PushNotificationService.resolveTargetRoute({}),
+          AppRoutes.notification,
+        );
+        expect(
+          PushNotificationService.resolveTargetRoute({
+            'route': '/unknown-route',
+          }),
+          AppRoutes.notification,
+        );
       },
     );
   });

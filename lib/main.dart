@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/constants/app_colors.dart';
 import 'core/network/api_client.dart';
+import 'core/notifications/push_notification_service.dart';
 import 'core/session/auth_session.dart';
 import 'core/theme/app_theme.dart';
 import 'routes.dart';
@@ -11,7 +14,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
   await AuthSession.init();
+  await PushNotificationService.init();
   HousePriceApp.registerUnauthorizedHandler();
+  if (AuthSession.isLoggedIn) {
+    unawaited(PushNotificationService.syncTokenWithBackend());
+  }
   runApp(const HousePriceApp());
 }
 

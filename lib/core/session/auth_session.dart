@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import '../../features/notification/data/notification_service.dart';
 import '../failures.dart';
 import '../network/api_client.dart';
 import '../network/api_constants.dart';
+import '../notifications/push_notification_service.dart';
 
 /// Pengelola sesi autentikasi pengguna.
 /// JWT disimpan menggunakan FlutterSecureStorage.
@@ -269,6 +271,8 @@ class AuthSession {
           phoneNumber: phoneNumber,
         );
 
+        unawaited(PushNotificationService.syncTokenWithBackend());
+
         return null;
       }
 
@@ -314,6 +318,7 @@ class AuthSession {
 
       if (response is Map &&
           (response['status'] == 'success' || response['data'] != null)) {
+        unawaited(PushNotificationService.syncTokenWithBackend());
         return null;
       }
 
@@ -356,6 +361,8 @@ class AuthSession {
         currentUserEmail = data['email']?.toString() ?? currentUserEmail;
         currentUserPhone = data['phone_number']?.toString() ?? currentUserPhone;
         currentUserId = data['id']?.toString() ?? currentUserId;
+
+        unawaited(PushNotificationService.syncTokenWithBackend());
 
         return true;
       }
@@ -419,6 +426,7 @@ class AuthSession {
 
     HistoryStorage.clearMemory();
     NotificationService.resetUnreadCount();
+    PushNotificationService.resetSyncCache();
     for (final listener in List<VoidCallback>.from(_sessionClearedListeners)) {
       try {
         listener();
