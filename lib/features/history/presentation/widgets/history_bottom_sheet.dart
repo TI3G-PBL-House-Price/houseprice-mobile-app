@@ -43,6 +43,13 @@ class HistoryBottomSheet extends StatefulWidget {
     required String location,
     required int result,
     DateTime? date,
+    String? remoteId,
+    int? bed,
+    int? bath,
+    int? carport,
+    double? surfaceArea,
+    double? buildingArea,
+    String? modelVersion,
   }) {
     return HistoryStorage.add(
       HistoryRecord(
@@ -50,6 +57,13 @@ class HistoryBottomSheet extends StatefulWidget {
         location: location,
         result: result,
         date: date ?? DateTime.now(),
+        remoteId: remoteId,
+        bed: bed,
+        bath: bath,
+        carport: carport,
+        surfaceArea: surfaceArea,
+        buildingArea: buildingArea,
+        modelVersion: modelVersion,
       ),
     );
   }
@@ -118,53 +132,48 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
 
     try {
       final remoteItems =
-          await PredictionService.fetchPredictionHistory(limit: 20);
+          await PredictionService.tryFetchPredictionHistory(limit: 20);
 
-      if (!mounted || !AuthSession.isLoggedIn || remoteItems.isEmpty) {
+      if (!mounted || !AuthSession.isLoggedIn || remoteItems == null) {
         return;
       }
 
-      bool changed = false;
+      final cloudRecords = <HistoryRecord>[];
 
-      for (final item in remoteItems.reversed) {
+      for (final item in remoteItems) {
         final city = item['city']?.toString() ?? '';
         final district = item['district']?.toString() ?? '';
         final price = (item['predicted_price'] as num?)?.round() ?? 0;
 
-        final createdAtRaw = item['created_at']?.toString();
-
-        final date = createdAtRaw != null
-            ? (DateTime.tryParse(createdAtRaw)?.toLocal() ??
-                DateTime.now())
-            : DateTime.now();
-
         if (city.isEmpty || price <= 0) continue;
+
+        final createdAtRaw = item['created_at']?.toString();
+        final date = createdAtRaw != null
+            ? (DateTime.tryParse(createdAtRaw)?.toLocal() ?? DateTime.now())
+            : DateTime.now();
 
         final location = district.isEmpty ? city : '$city - $district';
 
-        final exists = HistoryStorage.records.any(
-          (record) =>
-              record.isPrediction &&
-              record.location == location &&
-              record.result == price &&
-              record.date.difference(date).inSeconds.abs() < 60,
+        cloudRecords.add(
+          HistoryRecord(
+            type: 'prediksi',
+            location: location,
+            result: price,
+            date: date,
+            remoteId: item['id']?.toString(),
+            bed: (item['bed'] as num?)?.toInt(),
+            bath: (item['bath'] as num?)?.toInt(),
+            carport: (item['carport'] as num?)?.toInt(),
+            surfaceArea: (item['surface_area'] as num?)?.toDouble(),
+            buildingArea: (item['building_area'] as num?)?.toDouble(),
+            modelVersion: item['model_version']?.toString(),
+          ),
         );
-
-        if (!exists) {
-          await HistoryStorage.add(
-            HistoryRecord(
-              type: 'prediksi',
-              location: location,
-              result: price,
-              date: date,
-            ),
-          );
-
-          changed = true;
-        }
       }
 
-      if (changed && mounted) {
+      await HistoryStorage.replacePredictionRecords(cloudRecords);
+
+      if (mounted) {
         setState(() {});
       }
     } catch (_) {
@@ -334,8 +343,32 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
     );
   }
 
+  String? _formatSpecs(HistoryRecord item) {
+    if (!item.isPrediction) return null;
+
+    final parts = <String>[];
+    String fmtArea(double v) =>
+        v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+
+    if (item.surfaceArea != null && item.surfaceArea! > 0) {
+      parts.add('LT ${fmtArea(item.surfaceArea!)} m\u00B2');
+    }
+    if (item.buildingArea != null && item.buildingArea! > 0) {
+      parts.add('LB ${fmtArea(item.buildingArea!)} m\u00B2');
+    }
+    if (item.bed != null) {
+      parts.add('${item.bed} KT');
+    }
+    if (item.bath != null) {
+      parts.add('${item.bath} KM');
+    }
+    if (parts.isEmpty) return null;
+    return parts.join(' \u00B7 ');
+  }
+
   Widget _buildHistoryTile(HistoryRecord item) {
     final isPrediction = item.isPrediction;
+    final specsSummary = _formatSpecs(item);
 
     return Container(
       padding: const EdgeInsets.all(AppSizes.md),
@@ -378,6 +411,17 @@ class _HistoryBottomSheetState extends State<HistoryBottomSheet> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (specsSummary != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    specsSummary,
+                    style: AppTypography.captionSmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
                 const SizedBox(height: AppSizes.xs / 2),
                 Text(
                   HistoryBottomSheet._formatDate(item.date),

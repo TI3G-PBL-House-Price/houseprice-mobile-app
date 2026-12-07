@@ -12,25 +12,29 @@ class HistoryStorage {
 
   static const String _keyPrefix = 'history_records_v1_';
 
-  /// Identitas akun aktif.
-  static String get _accountId {
-    final userId = AuthSession.currentUserId;
-    final email = AuthSession.currentUserEmail;
-
+  /// Identitas akun aktif (null jika belum masuk).
+  static String? get _accountId {
+    final userId = AuthSession.currentUserId?.trim();
     if (userId != null && userId.isNotEmpty) {
       return userId;
     }
 
+    final email = AuthSession.currentUserEmail?.trim().toLowerCase();
     if (email != null && email.isNotEmpty) {
-      return email.toLowerCase();
+      return email;
     }
 
-    throw StateError(
-      'Tidak ada akun aktif untuk mengakses riwayat.',
-    );
+    if (AuthSession.isLoggedIn && AuthSession.isTestMode) {
+      return 'test_user';
+    }
+
+    return null;
   }
 
-  static String get _key => '$_keyPrefix$_accountId';
+  static String? get _key {
+    final accountId = _accountId;
+    return accountId == null ? null : '$_keyPrefix$accountId';
+  }
 
   /// Riwayat akun yang sedang aktif.
   static final List<HistoryRecord> records = [];
@@ -44,6 +48,10 @@ class HistoryStorage {
   /// Memuat riwayat milik akun aktif.
   static Future<void> load() async {
     final accountKey = _key;
+    if (accountKey == null) {
+      clearMemory();
+      return;
+    }
 
     if (_loadedAccountKey == accountKey) {
       return;
@@ -97,6 +105,8 @@ class HistoryStorage {
       // Akun mungkin berubah selama proses pemuatan.
       if (_key != accountKey) return;
 
+      final hadPending = _pending.isNotEmpty;
+
       records
         ..clear()
         ..addAll(_pending)
@@ -105,7 +115,7 @@ class HistoryStorage {
       _pending.clear();
       _loadedAccountKey = accountKey;
 
-      if (_pending.isNotEmpty) {
+      if (hadPending) {
         await _persistFor(accountKey);
       }
     } catch (_) {
@@ -121,6 +131,7 @@ class HistoryStorage {
   /// Menambahkan riwayat ke akun aktif.
   static Future<void> add(HistoryRecord record) async {
     final accountKey = _key;
+    if (accountKey == null) return;
 
     await load();
 
@@ -130,9 +141,37 @@ class HistoryStorage {
     await _persistFor(accountKey);
   }
 
+  /// Mengganti seluruh catatan prediksi dengan hasil sinkronisasi cloud
+  /// sambil mempertahankan catatan KPR lokal akun aktif.
+  static Future<void> replacePredictionRecords(
+    List<HistoryRecord> remotePredictions,
+  ) async {
+    final accountKey = _key;
+    if (accountKey == null) return;
+
+    await load();
+
+    if (_key != accountKey) return;
+
+    final keptKprRecords =
+        records.where((record) => !record.isPrediction).toList();
+
+    final merged = <HistoryRecord>[
+      ...remotePredictions,
+      ...keptKprRecords,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+
+    records
+      ..clear()
+      ..addAll(merged);
+
+    await _persistFor(accountKey);
+  }
+
   /// Menghapus satu catatan milik akun aktif.
   static Future<void> remove(HistoryRecord record) async {
     final accountKey = _key;
+    if (accountKey == null) return;
 
     await load();
 
@@ -145,6 +184,10 @@ class HistoryStorage {
   /// Menghapus seluruh riwayat akun aktif.
   static Future<void> reset() async {
     final accountKey = _key;
+    if (accountKey == null) {
+      clearMemory();
+      return;
+    }
 
     await load();
 

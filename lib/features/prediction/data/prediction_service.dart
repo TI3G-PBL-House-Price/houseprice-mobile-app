@@ -59,8 +59,17 @@ class PredictionService {
     int limit = 20,
     int offset = 0,
   }) async {
+    return (await tryFetchPredictionHistory(limit: limit, offset: offset)) ?? [];
+  }
+
+  /// Mengambil riwayat kalkulasi dari backend dan mengembalikan null jika gagal,
+  /// sehingga sinkronisasi lokal dapat membedakan server kosong vs kegagalan jaringan.
+  static Future<List<Map<String, dynamic>>?> tryFetchPredictionHistory({
+    int limit = 20,
+    int offset = 0,
+  }) async {
     if (!AuthSession.isLoggedIn) {
-      return [];
+      return null;
     }
 
     try {
@@ -71,9 +80,9 @@ class PredictionService {
         final list = response['data'] as List<dynamic>? ?? [];
         return list.map((item) => Map<String, dynamic>.from(item as Map)).toList();
       }
-      return [];
+      return null;
     } catch (_) {
-      return [];
+      return null;
     }
   }
 
