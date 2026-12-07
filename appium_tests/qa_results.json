@@ -1,0 +1,112 @@
+[
+  {
+    "tc_id": "TC-E2E-01",
+    "module": "Navigasi & Header",
+    "title": "Onboarding menuju Beranda publik dengan 5 tab & HousePriceAppBar",
+    "expected": "5 tab (Beranda, Estimasi, Kewajaran, KPR, Profil), Statistik Wilayah, serta tombol Riwayat & Masuk tampil.",
+    "actual": "Seluruh 5 tab, statistik pasar publik, dan header seragam tampil sesuai desain.",
+    "status": "PASS",
+    "duration_s": 6.24,
+    "notes": "",
+    "timestamp": "2026-12-07 22:51:10"
+  },
+  {
+    "tc_id": "TC-E2E-02",
+    "module": "Auth Guard & Validasi",
+    "title": "Akses tab terproteksi (guest) diarahkan ke Login & validasi form kosong",
+    "expected": "Guest diarahkan ke Login dan submit kosong menampilkan pesan validasi.",
+    "actual": "Redirect guest dan pesan validasi 'Kata sandi tidak boleh kosong' tampil akurat.",
+    "status": "PASS",
+    "duration_s": 2.26,
+    "notes": "",
+    "timestamp": "2026-12-07 22:51:12"
+  },
+  {
+    "tc_id": "TC-E2E-03",
+    "module": "Autentikasi",
+    "title": "Login (atau auto-register bila DB baru di-reset) melalui HousePriceAppBar",
+    "expected": "Masuk ke Beranda terautentikasi dan ikon Notifikasi muncul di header.",
+    "actual": "Login berhasil dengan akun qa.demo.225044@houseprice.me, ikon Notifikasi tampil.",
+    "status": "PASS",
+    "duration_s": 30.97,
+    "notes": "",
+    "timestamp": "2026-12-07 22:51:43"
+  },
+  {
+    "tc_id": "TC-E2E-04",
+    "module": "Estimasi Harga (ML)",
+    "title": "Prediksi harga properti & verifikasi ResultPage tanpa Cek Kewajaran",
+    "expected": "ResultPage tampil dengan HousePriceAppBar seragam, tombol Hitung Ulang, dan tanpa bagian Cek Kewajaran.",
+    "actual": "Prediksi ML untuk Cilandak, Jakarta Selatan berhasil; ResultPage tampil bersih tanpa Cek Kewajaran.",
+    "status": "PASS",
+    "duration_s": 16.93,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:00"
+  },
+  {
+    "tc_id": "TC-E2E-05",
+    "module": "Cek Kewajaran",
+    "title": "Tab Cek Kewajaran (tanpa tombol back) & submit evaluasi harga penawaran",
+    "expected": "Tidak ada tombol back pada tab, evaluasi harga penawaran menampilkan perbandingan Estimasi Pasar.",
+    "actual": "Tab bersih tanpa tombol back; evaluasi kewajaran untuk Cilandak, Jakarta Selatan (Rp 2,5 M) berhasil tampil.",
+    "status": "PASS",
+    "duration_s": 19.58,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:20"
+  },
+  {
+    "tc_id": "TC-E2E-06",
+    "module": "Simulasi KPR",
+    "title": "Perhitungan KPR membuka KprResultPage dengan HousePriceAppBar seragam",
+    "expected": "KprResultPage tampil lengkap dengan logo, Riwayat, Notifikasi, dan tombol back.",
+    "actual": "Simulasi KPR berhasil menghitung dan menampilkan hasil dengan header seragam.",
+    "status": "PASS",
+    "duration_s": 13.9,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:33"
+  },
+  {
+    "tc_id": "TC-E2E-07",
+    "module": "Notifikasi",
+    "title": "Akses halaman Notifikasi melalui ikon lonceng pada HousePriceAppBar",
+    "expected": "Halaman Notifikasi terbuka normal dan dapat kembali ke halaman utama.",
+    "actual": "Halaman Notifikasi terbuka dari header dan navigasi kembali berjalan lancar.",
+    "status": "PASS",
+    "duration_s": 3.2,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:37"
+  },
+  {
+    "tc_id": "TC-E2E-08",
+    "module": "Riwayat Kalkulasi",
+    "title": "Akses Riwayat Kalkulasi dari tombol Riwayat di HousePriceAppBar",
+    "expected": "Bottom sheet Riwayat terbuka menampilkan catatan kalkulasi pengguna.",
+    "actual": "Bottom sheet Riwayat berhasil dibuka dan ditutup kembali.",
+    "status": "PASS",
+    "duration_s": 3.75,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:40"
+  },
+  {
+    "tc_id": "TC-E2E-09",
+    "module": "Profil & Dark Mode",
+    "title": "Buka dialog Edit Profil & uji toggle Mode Tampilan (Gelap/Terang/Sistem)",
+    "expected": "Dialog Edit Profil terbuka/ditutup aman dan mode tampilan dapat diubah.",
+    "actual": "Dialog Edit Profil serta toggle Gelap, Terang, dan Sistem berfungsi normal.",
+    "status": "PASS",
+    "duration_s": 6.57,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:47"
+  },
+  {
+    "tc_id": "TC-E2E-10",
+    "module": "Autentikasi (Logout)",
+    "title": "Keluar dari akun melalui konfirmasi dialog dan kembali ke mode guest",
+    "expected": "Sesi dihapus, halaman Profil menampilkan tampilan guest, dan header kembali menampilkan Masuk.",
+    "actual": "Logout berhasil, tampilan guest dan tombol Masuk pada header kembali normal.",
+    "status": "PASS",
+    "duration_s": 1.75,
+    "notes": "",
+    "timestamp": "2026-12-07 22:52:49"
+  }
+]
