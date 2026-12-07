@@ -49,12 +49,17 @@ class ApiConstants {
   static String get registerUrl => '$baseUrl/api/v1/auth/register';
   static String get profileUrl => '$baseUrl/api/v1/auth/me';
   static String get updateProfileUrl => '$baseUrl/api/v1/auth/profile';
+  static String get fcmTokenUrl => '$baseUrl/api/v1/auth/fcm-token';
   static String get logoutUrl => '$baseUrl/api/v1/auth/logout';
 
   // ── Notification Endpoints ─────────────────────────────────────────
 
   static String get notificationsUrl =>
       '$baseUrl/api/v1/notifications';
+  static String markNotificationReadUrl(String id) =>
+      '$notificationsUrl/$id/read';
+  static String get markAllNotificationsReadUrl =>
+      '$notificationsUrl/read-all';
 
   // ── Market & Master Location Endpoints ─────────────────────────────
 

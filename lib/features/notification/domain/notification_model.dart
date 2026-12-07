@@ -16,15 +16,17 @@ class AppNotification {
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final parsedDate = DateTime.tryParse(
+      json['created_at']?.toString() ?? '',
+    );
+
     return AppNotification(
-      id: json['id'].toString(),
-      title: json['title'] as String? ?? '',
-      message: json['message'] as String? ?? '',
-      type: json['type'] as String? ?? 'SYSTEM',
-      createdAt: DateTime.parse(
-        json['created_at'] as String,
-      ),
-      isRead: json['is_read'] as bool? ?? false,
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      type: json['type']?.toString() ?? 'SYSTEM',
+      createdAt: parsedDate?.toLocal() ?? DateTime.now(),
+      isRead: json['is_read'] == true,
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/history/data/history_storage.dart';
+import '../../features/notification/data/notification_service.dart';
 import '../failures.dart';
 import '../network/api_client.dart';
 import '../network/api_constants.dart';
@@ -417,6 +418,7 @@ class AuthSession {
     currentUserId = null;
 
     HistoryStorage.clearMemory();
+    NotificationService.resetUnreadCount();
     for (final listener in List<VoidCallback>.from(_sessionClearedListeners)) {
       try {
         listener();
