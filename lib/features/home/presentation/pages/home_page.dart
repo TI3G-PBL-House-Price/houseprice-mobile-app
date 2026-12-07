@@ -690,9 +690,6 @@ class _HomePageState extends State<HomePage> {
             ),
             decoration: BoxDecoration(
               color: AppColors.infoBlueBg,
-              color: isPositive
-                  ? AppColors.successGreenBg
-                  : AppColors.alertRedBg,
               borderRadius: BorderRadius.circular(AppSizes.radiusSm),
             ),
             child: Column(
@@ -705,23 +702,11 @@ class _HomePageState extends State<HomePage> {
                     color: AppColors.primaryBlue,
                     fontWeight: FontWeight.w700,
                   ),
-                Icon(
-                  isPositive
-                      ? Icons.arrow_upward_rounded
-                      : Icons.arrow_downward_rounded,
-                  size: 14,
-                  color: isPositive
-                      ? AppColors.successGreen
-                      : AppColors.alertRed,
                 ),
                 Text(
                   'vs rata-rata DKI',
                   style: AppTypography.captionSmall.copyWith(
                     color: AppColors.textSecondary,
-                    color: isPositive
-                        ? AppColors.successGreen
-                        : AppColors.alertRed,
-                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],

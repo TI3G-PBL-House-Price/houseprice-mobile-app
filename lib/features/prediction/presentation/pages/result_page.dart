@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/session/auth_session.dart';
+import '../../../../core/widgets/gradient_button.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../routes.dart';
 import '../../../history/presentation/widgets/history_bottom_sheet.dart';
@@ -94,71 +95,6 @@ class _ResultPageState extends State<ResultPage> {
         _isEvaluating = false;
       });
     });
-  }
-
-  void _save() {
-    if (_saved) return;
-
-    if (!AuthSession.isLoggedIn) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Silakan masuk terlebih dahulu untuk menyimpan estimasi.',
-            ),
-            backgroundColor: AppColors.primaryNavy,
-            duration: Duration(seconds: 2),
-          ),
-        );
-
-      Navigator.pushNamed(context, AppRoutes.login);
-      return;
-    }
-
-    final d = widget.data;
-
-    HistoryBottomSheet.addRecord(
-      type: 'prediksi',
-      location: '${d.city} - ${d.district}',
-      result: d.midPrice,
-    );
-
-    setState(() => _saved = true);
-
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Estimasi tersimpan ke Riwayat'),
-          backgroundColor: AppColors.primaryNavy,
-          duration: Duration(seconds: 2),
-        ),
-      );
-  }
-
-  Future<void> _share() async {
-    final d = widget.data;
-
-    final text = 'Estimasi Nilai Pasar Properti\n'
-        '${d.district}, ${d.city}\n'
-        'Luas tanah ${d.landArea} m\u00B2, luas bangunan ${d.buildingArea} m\u00B2\n'
-        '${_short(d.lowerBound)} sampai ${_short(d.upperBound)}\n'
-        '(${_full(d.lowerBound)} - ${_full(d.upperBound)})';
-
-    await Clipboard.setData(ClipboardData(text: text));
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Estimasi disalin ke clipboard'),
-          backgroundColor: AppColors.primaryNavy,
-          duration: Duration(seconds: 2),
-        ),
-      );
   }
 
   @override
@@ -803,21 +739,10 @@ class _ResultPageState extends State<ResultPage> {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Hitung Ulang'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryNavy,
-              foregroundColor: AppColors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              ),
-            ),
-          ),
+        child: GradientButton(
+          text: 'Hitung Ulang',
+          icon: Icons.refresh_rounded,
+          onPressed: () => Navigator.pop(context),
         ),
       ),
     );
