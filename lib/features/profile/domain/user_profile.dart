@@ -21,7 +21,7 @@ class UserProfile {
       fullName: json['full_name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       phoneNumber: json['phone_number']?.toString(),
-      isActive: json['is_active'] == true,
+      isActive: json.containsKey('is_active') ? json['is_active'] == true : true,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,

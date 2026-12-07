@@ -71,7 +71,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     setState(() => _isLoading = true);
 
     try {
-      final updatedProfile = await ProfileService.updateProfile(
+      final result = await ProfileService.updateProfile(
         fullName: _nameController.text,
         phoneNumber: _phoneController.text,
         currentPassword: currentPassword.isEmpty
@@ -82,7 +82,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
 
       if (!mounted) return;
 
-      Navigator.pop(context, updatedProfile);
+      Navigator.pop(context, result);
     } catch (e) {
       if (!mounted) return;
 
@@ -119,8 +119,12 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                   prefixIcon: Icon(Icons.person_outline),
                 ),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nama tidak boleh kosong';
+                  final trimmed = value?.trim() ?? '';
+                  if (trimmed.isEmpty) {
+                    return 'Nama lengkap tidak boleh kosong';
+                  }
+                  if (trimmed.length < 3 || trimmed.length > 100) {
+                    return 'Nama lengkap harus antara 3 hingga 100 karakter';
                   }
                   return null;
                 },
@@ -189,10 +193,10 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                   ),
                 ),
                 validator: (value) {
-                  if (value != null &&
-                      value.isNotEmpty &&
-                      value.length < 8) {
-                    return 'Password minimal 8 karakter';
+                  if (value != null && value.isNotEmpty) {
+                    if (value.length < 8 || value.length > 72) {
+                      return 'Password harus antara 8 hingga 72 karakter';
+                    }
                   }
                   return null;
                 },

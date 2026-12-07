@@ -9,13 +9,15 @@ import '../../../../routes.dart';
 import '../../../history/presentation/widgets/history_bottom_sheet.dart';
 import '../../data/market_service.dart';
 import '../../../notification/data/notification_service.dart';
-import '../../../notification/presentation/pages/notification_page.dart';
 
 /// Layar Beranda Pasar Properti (FR-MOB-01).
 /// Menampilkan ringkasan rata-rata harga, tren per kota, dan statistik pasar.
 /// Terintegrasi dengan endpoint `/api/v1/market-statistics` dari backend Flask.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.onSelectTab});
+
+  /// Opsional: callback untuk berpindah tab BottomNavigationBar dari Beranda.
+  final ValueChanged<int>? onSelectTab;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -26,7 +28,6 @@ class _HomePageState extends State<HomePage> {
 
   static final _currencyFormat = NumberFormat('#,###', 'id_ID');
 
-  int _unreadNotificationCount = 0;
   int _avgPrice = 2850000000;
   int _avgPricePerM2 = 18500000;
 
@@ -47,55 +48,19 @@ class _HomePageState extends State<HomePage> {
     AuthSession.loginState.addListener(_handleAuthStateChanged);
 
     _loadLiveStatistics();
-    _loadUnreadNotificationCount();
+    NotificationService.refreshUnreadCount();
   }
 
   /// Memperbarui UI ketika status autentikasi berubah.
   void _handleAuthStateChanged() {
     if (!mounted) return;
-
-    if (AuthSession.isLoggedIn) {
-      setState(() {});
-      _loadUnreadNotificationCount();
-    } else {
-      setState(() {
-        _unreadNotificationCount = 0;
-      });
-    }
+    setState(() {});
   }
 
   @override
   void dispose() {
     AuthSession.loginState.removeListener(_handleAuthStateChanged);
     super.dispose();
-  }
-
-  /// Mengambil jumlah notifikasi yang belum dibaca dari backend.
-  Future<void> _loadUnreadNotificationCount() async {
-    if (!AuthSession.isLoggedIn) {
-      if (mounted) {
-        setState(() => _unreadNotificationCount = 0);
-      }
-      return;
-    }
-
-    try {
-      final count = await NotificationService.getUnreadCount();
-
-      if (!mounted) return;
-
-      // Jangan menampilkan badge jika sesi sudah berakhir.
-      if (!AuthSession.isLoggedIn) {
-        setState(() => _unreadNotificationCount = 0);
-        return;
-      }
-
-      setState(() {
-        _unreadNotificationCount = count;
-      });
-    } catch (_) {
-      // Pertahankan jumlah sebelumnya jika request gagal.
-    }
   }
 
   /// Mengambil statistik pasar properti dari backend.
@@ -282,11 +247,10 @@ class _HomePageState extends State<HomePage> {
                 );
               }
 
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Tombol Notifikasi
-                  Stack(
+              return ValueListenableBuilder<int>(
+                valueListenable: NotificationService.unreadCountNotifier,
+                builder: (context, unreadCount, _) {
+                  return Stack(
                     children: [
                       IconButton(
                         icon: const Icon(
@@ -294,20 +258,21 @@ class _HomePageState extends State<HomePage> {
                           color: AppColors.textSecondary,
                         ),
                         tooltip: 'Notifikasi',
-                        onPressed: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const NotificationPage(),
-                            ),
-                          );
+                        onPressed: () {
+                          if (widget.onSelectTab != null) {
+                            widget.onSelectTab!(3);
+                            return;
+                          }
 
-                          if (!mounted) return;
-
-                          await _loadUnreadNotificationCount();
+                          Navigator.pushNamed(context, AppRoutes.notification)
+                              .then((_) {
+                            if (mounted) {
+                              NotificationService.refreshUnreadCount();
+                            }
+                          });
                         },
                       ),
-                      if (_unreadNotificationCount > 0)
+                      if (unreadCount > 0)
                         Positioned(
                           right: 8,
                           top: 8,
@@ -322,9 +287,7 @@ class _HomePageState extends State<HomePage> {
                               minHeight: 18,
                             ),
                             child: Text(
-                              _unreadNotificationCount > 99
-                                  ? '99+'
-                                  : '$_unreadNotificationCount',
+                              unreadCount > 99 ? '99+' : '$unreadCount',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: Colors.white,
@@ -335,63 +298,8 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                     ],
-                  ),
-
-                  // Tombol Logout
-                  IconButton(
-                    icon: const Icon(
-                      Icons.logout_rounded,
-                      color: AppColors.alertRed,
-                    ),
-                    tooltip: 'Keluar',
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Keluar dari Akun?'),
-                          content: Text(
-                            'Sesi akun ${AuthSession.currentUserEmail ?? ''} '
-                            'akan diakhiri.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              child: const Text('Batal'),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                await AuthSession.logout();
-
-                                if (!ctx.mounted) return;
-
-                                Navigator.pop(ctx);
-
-                                if (!context.mounted) return;
-
-                                ScaffoldMessenger.of(context)
-                                    .removeCurrentSnackBar();
-
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Anda telah keluar dari akun.',
-                                    ),
-                                    backgroundColor: AppColors.primaryNavy,
-                                    duration: Duration(seconds: 2),
-                                  ),
-                                );
-                              },
-                              child: const Text(
-                                'Keluar',
-                                style: TextStyle(color: AppColors.alertRed),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                  );
+                },
               );
             },
           ),

@@ -4,11 +4,33 @@ import 'package:houseprice_mobile_app/core/network/api_constants.dart';
 import 'package:houseprice_mobile_app/core/session/auth_session.dart';
 import 'package:houseprice_mobile_app/features/profile/domain/user_profile.dart';
 
+/// Hasil pembaruan profil dari backend beserta status apakah kata sandi ikut diubah.
+class ProfileUpdateResult {
+  final UserProfile profile;
+  final bool passwordChanged;
+
+  const ProfileUpdateResult({
+    required this.profile,
+    required this.passwordChanged,
+  });
+}
+
 class ProfileService {
   ProfileService._();
 
   /// Mengambil profil pengguna aktif dari backend.
   static Future<UserProfile> getProfile() async {
+    if (AuthSession.isTestMode ||
+        (AuthSession.token != null && AuthSession.token!.startsWith('mock_'))) {
+      return UserProfile(
+        id: AuthSession.currentUserId ?? 'test',
+        fullName: AuthSession.currentUserName ?? 'Pengguna',
+        email: AuthSession.currentUserEmail ?? 'test@houseprice.id',
+        phoneNumber: AuthSession.currentUserPhone,
+        isActive: true,
+      );
+    }
+
     final response = await ApiClient.get(
       ApiConstants.profileUrl,
       requireAuth: true,
@@ -32,40 +54,68 @@ class ProfileService {
       Map<String, dynamic>.from(data),
     );
 
-    _updateSessionCache(profile);
+    await AuthSession.updateLocalProfileCache(
+      fullName: profile.fullName,
+      phoneNumber: profile.phoneNumber,
+      userId: profile.id,
+      email: profile.email,
+    );
 
     return profile;
   }
 
-  /// Memperbarui nama, nomor HP, dan password pengguna.
-  static Future<UserProfile> updateProfile({
+  /// Memperbarui nama, nomor HP, dan password pengguna langsung dari respons PUT.
+  /// Tidak memanggil getProfile() ulang karena perubahan password mencabut JWT aktif (BE-08).
+  static Future<ProfileUpdateResult> updateProfile({
     required String fullName,
     required String phoneNumber,
     String? currentPassword,
     String? newPassword,
   }) async {
-    await ApiClient.put(
+    final trimmedNewPassword = newPassword?.trim() ?? '';
+    final passwordChanged = trimmedNewPassword.isNotEmpty;
+
+    final response = await ApiClient.put(
       ApiConstants.updateProfileUrl,
       body: {
         'full_name': fullName.trim(),
         'phone_number': phoneNumber.trim(),
         if (currentPassword != null && currentPassword.isNotEmpty)
           'current_password': currentPassword,
-        if (newPassword != null && newPassword.isNotEmpty)
-          'new_password': newPassword,
+        if (passwordChanged) 'new_password': trimmedNewPassword,
       },
       requireAuth: true,
     );
 
-    // Ambil ulang data dari server agar menggunakan profil terbaru.
-    return getProfile();
-  }
+    if (response is! Map || response['status'] != 'success') {
+      throw Exception(
+        response is Map
+            ? response['message']?.toString() ?? 'Gagal memperbarui profil.'
+            : 'Format respons profil tidak valid.',
+      );
+    }
 
-  /// Menyamakan cache profil lokal dengan data backend.
-  static void _updateSessionCache(UserProfile profile) {
-    AuthSession.currentUserId = profile.id;
-    AuthSession.currentUserName = profile.fullName;
-    AuthSession.currentUserEmail = profile.email;
-    AuthSession.currentUserPhone = profile.phoneNumber;
+    final data = response['data'];
+    if (data is! Map) {
+      throw Exception('Data profil terbaru tidak ditemukan.');
+    }
+
+    final updated = UserProfile.fromJson(
+      Map<String, dynamic>.from(data),
+    );
+
+    if (!passwordChanged) {
+      await AuthSession.updateLocalProfileCache(
+        fullName: updated.fullName,
+        phoneNumber: updated.phoneNumber,
+        userId: updated.id,
+        email: updated.email,
+      );
+    }
+
+    return ProfileUpdateResult(
+      profile: updated,
+      passwordChanged: passwordChanged,
+    );
   }
 }

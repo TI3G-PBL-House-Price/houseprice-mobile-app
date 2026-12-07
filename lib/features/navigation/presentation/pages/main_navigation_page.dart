@@ -5,11 +5,17 @@ import '../../../../core/session/auth_session.dart';
 import '../../../../routes.dart';
 import '../../../home/presentation/pages/home_page.dart';
 import '../../../kpr/presentation/pages/kpr_form_page.dart';
+import '../../../notification/data/notification_service.dart';
+import '../../../notification/presentation/pages/notification_page.dart';
 import '../../../prediction/presentation/pages/predict_form_page.dart';
+import '../../../profile/presentation/pages/profile_page.dart';
 
-/// Scaffold pembungkus 3 tab BottomNavigationBar.
-/// Referensi: design-system.md § 5 – Sistem Navigasi
-///   1. Beranda (Publik)  2. Estimasi (Perlu Login)  3. Simulasi KPR (Perlu Login)
+/// Scaffold pembungkus 5 tab BottomNavigationBar:
+///   0. Beranda (Publik)
+///   1. Estimasi (Perlu Login)
+///   2. KPR (Perlu Login)
+///   3. Notifikasi (Perlu Login + badge unread)
+///   4. Profil (Publik -> guest prompt jika belum login)
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
 
@@ -20,24 +26,39 @@ class MainNavigationPage extends StatefulWidget {
 class _MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomePage(),
-    PredictFormPage(),
-    KprFormPage(),
-  ];
+  late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
+    _screens = [
+      HomePage(onSelectTab: _onTabTapped),
+      const PredictFormPage(),
+      const KprFormPage(),
+      const NotificationPage(),
+      const ProfilePage(),
+    ];
+
     AuthSession.loginState.addListener(_handleAuthStateChanged);
+
+    if (AuthSession.isLoggedIn) {
+      NotificationService.refreshUnreadCount();
+    }
   }
 
-  /// Mengembalikan navigasi ke Beranda ketika pengguna logout.
+  /// Sinkronkan tab aktif dan badge notifikasi saat status autentikasi berubah.
   void _handleAuthStateChanged() {
-    if (!AuthSession.isLoggedIn && _currentIndex != 0 && mounted) {
-      setState(() {
-        _currentIndex = 0;
-      });
+    if (!mounted) return;
+
+    if (AuthSession.isLoggedIn) {
+      NotificationService.refreshUnreadCount();
+    } else {
+      NotificationService.resetUnreadCount();
+      if (_currentIndex == 1 || _currentIndex == 2 || _currentIndex == 3) {
+        setState(() {
+          _currentIndex = 0;
+        });
+      }
     }
   }
 
@@ -48,11 +69,14 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   }
 
   void _onTabTapped(int index) {
-    // Memeriksa autentikasi untuk tab Prediksi (1) dan KPR (2).
-    if ((index == 1 || index == 2) && !AuthSession.isLoggedIn) {
-      final featureName = index == 1
-          ? 'Prediksi Harga Rumah'
-          : 'Kalkulator KPR';
+    // Tab Estimasi (1), KPR (2), dan Notifikasi (3) memerlukan login.
+    if ((index == 1 || index == 2 || index == 3) && !AuthSession.isLoggedIn) {
+      final featureName = switch (index) {
+        1 => 'Prediksi Harga Rumah',
+        2 => 'Kalkulator KPR',
+        3 => 'Notifikasi',
+        _ => 'fitur ini',
+      };
 
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -77,6 +101,52 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     setState(() => _currentIndex = index);
   }
 
+  Widget _buildNotificationIcon({required bool active}) {
+    return ValueListenableBuilder<int>(
+      valueListenable: NotificationService.unreadCountNotifier,
+      builder: (context, unreadCount, _) {
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              active
+                  ? Icons.notifications_rounded
+                  : Icons.notifications_outlined,
+            ),
+            if (unreadCount > 0)
+              Positioned(
+                right: -6,
+                top: -4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.alertRed,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 16,
+                    minHeight: 16,
+                  ),
+                  child: Text(
+                    unreadCount > 99 ? '99+' : '$unreadCount',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,23 +163,36 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           ],
         ),
         child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
           currentIndex: _currentIndex,
           onTap: _onTabTapped,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded),
+          items: [
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home_rounded),
               label: 'Beranda',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Icon(Icons.calculate_outlined),
               activeIcon: Icon(Icons.calculate_rounded),
               label: 'Estimasi',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Icon(Icons.account_balance_outlined),
               activeIcon: Icon(Icons.account_balance_rounded),
               label: 'KPR',
+            ),
+            BottomNavigationBarItem(
+              icon: _buildNotificationIcon(active: false),
+              activeIcon: _buildNotificationIcon(active: true),
+              label: 'Notifikasi',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline_rounded),
+              activeIcon: Icon(Icons.person_rounded),
+              label: 'Profil',
             ),
           ],
         ),

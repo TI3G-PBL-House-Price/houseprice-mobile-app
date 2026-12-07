@@ -67,18 +67,53 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _openEditDialog(UserProfile profile) async {
-    final updatedProfile = await showDialog<UserProfile>(
+    final result = await showDialog<ProfileUpdateResult>(
       context: context,
       builder: (context) {
         return EditProfileDialog(profile: profile);
       },
     );
 
-    if (!mounted || updatedProfile == null) return;
+    if (!mounted || result == null) return;
+
+    if (result.passwordChanged) {
+      await AuthSession.clearLocalSession();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Kata sandi berhasil diubah. Silakan masuk kembali dengan kata sandi baru.',
+            ),
+            backgroundColor: AppColors.primaryNavy,
+            duration: Duration(seconds: 3),
+          ),
+        );
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.login,
+        (route) => false,
+      );
+      return;
+    }
 
     setState(() {
-      _profileFuture = Future.value(updatedProfile);
+      _profileFuture = Future.value(result.profile);
     });
+
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Profil berhasil diperbarui.'),
+          backgroundColor: AppColors.primaryNavy,
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   Future<void> _showEditDialogFromAppBar() async {
